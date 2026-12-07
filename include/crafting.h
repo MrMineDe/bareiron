@@ -3,7 +3,7 @@
 
 #include "globals.h"
 
-void getCraftingOutput (PlayerData *player, uint8_t *count, uint16_t *item);
-void getSmeltingOutput (PlayerData *player);
+void getCraftingOutput(const PlayerData *player, uint8_t *count, uint16_t *item);
+void getSmeltingOutput(PlayerData *player);
 
 #endif

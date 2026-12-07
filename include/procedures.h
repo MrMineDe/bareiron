@@ -5,56 +5,57 @@
 
 #include "globals.h"
 
-extern int client_states[MAX_PLAYERS * 2];
+extern enum CLIENT_STATE client_states[MAX_PLAYERS * 2];
 
-void setClientState (int client_fd, int new_state);
-int getClientState (int client_fd);
-int getClientIndex (int client_fd);
+void setClientState(int client_fd, enum CLIENT_STATE new_state);
+enum CLIENT_STATE getClientState(int client_fd);
+int  getClientIndex(int client_fd);
 
-void resetPlayerData (PlayerData *player);
-int reservePlayerData (int client_fd, uint8_t *uuid, char* name);
-int getPlayerData (int client_fd, PlayerData **output);
-PlayerData *getPlayerByName (int start_offset, int end_offset, uint8_t *buffer);
-void handlePlayerDisconnect (int client_fd);
-void handlePlayerJoin (PlayerData* player);
-void disconnectClient (int *client_fd, int cause);
-int givePlayerItem (PlayerData *player, uint16_t item, uint8_t count);
-void spawnPlayer (PlayerData *player);
+void	    resetPlayerData(PlayerData *player);
+int	    reservePlayerData(int client_fd, const uint8_t *uuid, const char *name);
+int	    getPlayerData(int client_fd, PlayerData **output);
+PlayerData *getPlayerByName(int start_offset, int end_offset, uint8_t *buffer);
+void	    handlePlayerDisconnect(int client_fd);
+void	    handlePlayerJoin(PlayerData *player);
+void	    disconnectClient(int *client_fd, int cause);
+int	    givePlayerItem(PlayerData *player, uint16_t item, uint8_t count);
+void	    spawnPlayer(PlayerData *player);
 
-void broadcastPlayerMetadata (PlayerData *player);
-void broadcastMobMetadata (int client_fd, int entity_id);
+void broadcastPlayerMetadata(PlayerData *player);
+void broadcastMobMetadata(int client_fd, int entity_id);
 
-uint8_t serverSlotToClientSlot (int window_id, uint8_t slot);
-uint8_t clientSlotToServerSlot (int window_id, uint8_t slot);
+uint8_t serverSlotToClientSlot(int window_id, uint8_t slot);
+uint8_t clientSlotToServerSlot(int window_id, uint8_t slot);
 
-uint8_t getBlockChange (short x, uint8_t y, short z);
-uint8_t makeBlockChange (short x, uint8_t y, short z, uint8_t block);
+enum Block getBlockChange(short x, uint8_t y, short z);
+uint8_t makeBlockChange(short x, uint8_t y, short z, enum Block block);
 
-uint8_t isInstantlyMined (PlayerData *player, uint8_t block);
-uint8_t isColumnBlock (uint8_t block);
-uint8_t isPassableBlock (uint8_t block);
-uint8_t isPassableSpawnBlock (uint8_t block);
-uint8_t isReplaceableBlock (uint8_t block);
-uint32_t isCompostItem (uint16_t item);
-uint8_t getItemStackSize (uint16_t item);
+uint8_t	 isInstantlyMined(const PlayerData *player, uint8_t block);
+uint8_t	 isColumnBlock(uint8_t block);
+uint8_t	 isPassableBlock(uint8_t block);
+uint8_t	 isPassableSpawnBlock(uint8_t block);
+uint8_t	 isReplaceableBlock(uint8_t block);
+uint32_t isCompostItem(uint16_t item);
+uint8_t	 getItemStackSize(uint16_t item);
 
-uint16_t getMiningResult (uint16_t held_item, uint8_t block);
-void bumpToolDurability (PlayerData *player);
-void handlePlayerAction (PlayerData *player, int action, short x, short y, short z);
-void handlePlayerUseItem (PlayerData *player, short x, short y, short z, uint8_t face);
+uint16_t getMiningResult(uint16_t held_item, uint8_t block);
+void	 bumpToolDurability(PlayerData *player);
+void	 handlePlayerAction(PlayerData *player, int action, short x, short y, short z);
+void	 handlePlayerUseItem(PlayerData *player, short x, short y, short z, uint8_t face);
 
-void checkFluidUpdate (short x, uint8_t y, short z, uint8_t block);
+void checkFluidUpdate(short x, uint8_t y, short z, uint8_t block);
 
-void spawnMob (uint8_t type, short x, uint8_t y, short z, uint8_t health);
-void interactEntity (int entity_id, int interactor_id);
-void hurtEntity (int entity_id, int attacker_id, uint8_t damage_type, uint8_t damage);
-void handleServerTick (int64_t time_since_last_tick);
+void spawnMob(uint8_t type, short x, uint8_t y, short z, uint8_t health);
+void interactEntity(int entity_id, int interactor_id);
+void hurtEntity(int entity_id, int attacker_id, uint8_t damage_type, uint8_t damage);
+void handleServerTick(int64_t time_since_last_tick);
 
-void broadcastChestUpdate (int origin_fd, uint8_t *storage_ptr, uint16_t item, uint8_t count, uint8_t slot);
+void broadcastChestUpdate(int origin_fd, const uint8_t *storage_ptr, uint16_t item, uint8_t count,
+			  uint8_t slot);
 
-ssize_t writeEntityData (int client_fd, EntityData *data);
+ssize_t writeEntityData(int client_fd, const EntityData *data);
 
-int sizeEntityData (EntityData *data);
-int sizeEntityMetadata (EntityData *metadata, size_t length);
+int sizeEntityData(const EntityData *data);
+int sizeEntityMetadata(const EntityData *metadata, size_t length);
 
 #endif

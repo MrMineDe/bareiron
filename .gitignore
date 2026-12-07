@@ -1,7 +1,3 @@
-.vscode
-notchian
-bareiron
-bareiron.exe
-src/registries.c
-include/registries.h
-*.bin
+notchian/server.jar
+notchian/libraries
+build/

@@ -1,0 +1,72 @@
+[23:32:42] [ServerMain/INFO]: Starting provider: vanilla/SNBT -> NBT
+[23:32:42] [ServerMain/INFO]: vanilla/SNBT -> NBT finished after 2 ms
+[23:32:42] [ServerMain/INFO]: Starting provider: vanilla/Registries
+[23:32:42] [ServerMain/INFO]: vanilla/Registries finished after 704 ms
+[23:32:42] [ServerMain/INFO]: Starting provider: vanilla/Advancements
+[23:32:43] [ServerMain/INFO]: vanilla/Advancements finished after 403 ms
+[23:32:43] [ServerMain/INFO]: Starting provider: vanilla/Loot Tables
+[23:32:43] [ServerMain/INFO]: vanilla/Loot Tables finished after 207 ms
+[23:32:43] [ServerMain/INFO]: Starting provider: vanilla/Vanilla Recipes
+[23:32:43] [ServerMain/INFO]: vanilla/Vanilla Recipes finished after 331 ms
+[23:32:43] [ServerMain/INFO]: Starting provider: vanilla/Tags for minecraft:block
+[23:32:43] [ServerMain/INFO]: vanilla/Tags for minecraft:block finished after 27 ms
+[23:32:43] [ServerMain/INFO]: Starting provider: vanilla/Tags for minecraft:item
+[23:32:43] [ServerMain/INFO]: vanilla/Tags for minecraft:item finished after 19 ms
+[23:32:43] [ServerMain/INFO]: Starting provider: vanilla/Tags for minecraft:worldgen/biome
+[23:32:44] [ServerMain/INFO]: vanilla/Tags for minecraft:worldgen/biome finished after 141 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/Tags for minecraft:banner_pattern
+[23:32:44] [ServerMain/INFO]: vanilla/Tags for minecraft:banner_pattern finished after 0 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/Tags for minecraft:worldgen/structure
+[23:32:44] [ServerMain/INFO]: vanilla/Tags for minecraft:worldgen/structure finished after 1 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/Tags for minecraft:damage_type
+[23:32:44] [ServerMain/INFO]: vanilla/Tags for minecraft:damage_type finished after 6 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/Tags for minecraft:dialog
+[23:32:44] [ServerMain/INFO]: vanilla/Tags for minecraft:dialog finished after 0 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/Tags for minecraft:entity_type
+[23:32:44] [ServerMain/INFO]: vanilla/Tags for minecraft:entity_type finished after 2 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/Tags for minecraft:worldgen/flat_level_generator_preset
+[23:32:44] [ServerMain/INFO]: vanilla/Tags for minecraft:worldgen/flat_level_generator_preset finished after 0 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/Tags for minecraft:fluid
+[23:32:44] [ServerMain/INFO]: vanilla/Tags for minecraft:fluid finished after 1 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/Tags for minecraft:game_event
+[23:32:44] [ServerMain/INFO]: vanilla/Tags for minecraft:game_event finished after 1 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/Tags for minecraft:instrument
+[23:32:44] [ServerMain/INFO]: vanilla/Tags for minecraft:instrument finished after 0 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/Tags for minecraft:painting_variant
+[23:32:44] [ServerMain/INFO]: vanilla/Tags for minecraft:painting_variant finished after 0 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/Tags for minecraft:point_of_interest_type
+[23:32:44] [ServerMain/INFO]: vanilla/Tags for minecraft:point_of_interest_type finished after 0 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/Tags for minecraft:worldgen/world_preset
+[23:32:44] [ServerMain/INFO]: vanilla/Tags for minecraft:worldgen/world_preset finished after 0 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/Tags for minecraft:enchantment
+[23:32:44] [ServerMain/INFO]: vanilla/Tags for minecraft:enchantment finished after 1 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/NBT -> SNBT
+[23:32:44] [ServerMain/INFO]: vanilla/NBT -> SNBT finished after 0 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/Biome Parameters
+[23:32:44] [ServerMain/INFO]: vanilla/Biome Parameters finished after 413 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/Item List
+[23:32:44] [ServerMain/INFO]: vanilla/Item List finished after 163 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/Block List
+[23:32:44] [ServerMain/INFO]: vanilla/Block List finished after 285 ms
+[23:32:44] [ServerMain/INFO]: Starting provider: vanilla/Command Syntax
+[23:32:45] [ServerMain/INFO]: vanilla/Command Syntax finished after 348 ms
+[23:32:45] [ServerMain/INFO]: Starting provider: vanilla/Registry Dump
+[23:32:45] [ServerMain/INFO]: vanilla/Registry Dump finished after 36 ms
+[23:32:45] [ServerMain/INFO]: Starting provider: vanilla/Packet Report
+[23:32:45] [ServerMain/INFO]: vanilla/Packet Report finished after 152 ms
+[23:32:45] [ServerMain/INFO]: Starting provider: vanilla/Datapack Structure
+[23:32:45] [ServerMain/INFO]: vanilla/Datapack Structure finished after 3 ms
+[23:32:45] [ServerMain/INFO]: Starting provider: trade_rebalance/Registries
+[23:32:45] [ServerMain/INFO]: trade_rebalance/Registries finished after 1 ms
+[23:32:45] [ServerMain/INFO]: Starting provider: trade_rebalance/Pack Metadata
+[23:32:45] [ServerMain/INFO]: trade_rebalance/Pack Metadata finished after 1 ms
+[23:32:45] [ServerMain/INFO]: Starting provider: trade_rebalance/Loot Tables
+[23:32:45] [ServerMain/INFO]: trade_rebalance/Loot Tables finished after 6 ms
+[23:32:45] [ServerMain/INFO]: Starting provider: trade_rebalance/Tags for minecraft:enchantment
+[23:32:45] [ServerMain/INFO]: trade_rebalance/Tags for minecraft:enchantment finished after 1 ms
+[23:32:45] [ServerMain/INFO]: Starting provider: redstone_experiments/Pack Metadata
+[23:32:45] [ServerMain/INFO]: redstone_experiments/Pack Metadata finished after 0 ms
+[23:32:45] [ServerMain/INFO]: Starting provider: minecart_improvements/Pack Metadata
+[23:32:45] [ServerMain/INFO]: minecart_improvements/Pack Metadata finished after 0 ms
+[23:32:45] [ServerMain/INFO]: All providers took: 3322 ms
+[23:32:45] [ServerMain/INFO]: Caching: total files: 6113, old count: 0, new count: 6114, removed stale: 0, written: 6113
