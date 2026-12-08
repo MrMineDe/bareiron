@@ -177,12 +177,13 @@ constexpr bool DEV_LOG_CHUNK_GENERATION = false;
 constexpr bool DEV_ENABLE_BEEF_DUMPS = false;
 
 enum CLIENT_STATE : uint8_t {
-	CSTATE_NONE,
-        CSTATE_STATUS,
-        CSTATE_LOGIN,
-        CSTATE_TRANSFER,
-        CSTATE_CONFIGURATION,
-        CSTATE_PLAY,
+	CSTATE_NONE = 0,
+        CSTATE_STATUS = 1,
+        CSTATE_LOGIN = 2,
+        CSTATE_TRANSFER = 3,
+        CSTATE_CONFIGURATION = 4,
+        CSTATE_PLAY = 5,
+	CSTATE_NOT_ALLOCATED,
 };
 
 extern ssize_t recv_count;

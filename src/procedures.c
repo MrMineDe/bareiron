@@ -16,41 +16,42 @@
 #include "serialize.h"
 #include "procedures.h"
 
-enum CLIENT_STATE client_states[MAX_PLAYERS * 2];
+int cstates_fd[MAX_PLAYERS];
+enum CLIENT_STATE cstates[MAX_PLAYERS] = {CSTATE_NOT_ALLOCATED};
 
 void setClientState(const int client_fd, const enum CLIENT_STATE new_state)
 {
 	// Look for a client state with a matching file descriptor
-	for (int i = 0; i < MAX_PLAYERS * 2; i += 2) {
-		if (client_states[i] != client_fd)
+	for (int i = 0; i < MAX_PLAYERS; i++) {
+		if (cstates_fd[i] != client_fd)
 			continue;
-		client_states[i + 1] = new_state;
+		cstates[i] = new_state;
 		return;
 	}
 	// If the above failed, look for an unused client state slot
-	for (int i = 0; i < MAX_PLAYERS * 2; i += 2) {
-		if (client_states[i] != -1)
+	for (int i = 0; i < MAX_PLAYERS; i++) {
+		if (cstates[i] != CSTATE_NOT_ALLOCATED)
 			continue;
-		client_states[i]     = client_fd;
-		client_states[i + 1] = new_state;
+		cstates_fd[i]     = client_fd;
+		cstates[i] = new_state;
 		return;
 	}
 }
 
 enum CLIENT_STATE getClientState(const int client_fd)
 {
-	for (int i = 0; i < MAX_PLAYERS * 2; i += 2) {
-		if (client_states[i] != client_fd)
+	for (int i = 0; i < MAX_PLAYERS; i++) {
+		if (cstates_fd[i] != client_fd)
 			continue;
-		return client_states[i + 1];
+		return cstates[i];
 	}
 	return CSTATE_NONE;
 }
 
 int getClientIndex(const int client_fd)
 {
-	for (int i = 0; i < MAX_PLAYERS * 2; i += 2) {
-		if (client_states[i] != client_fd)
+	for (int i = 0; i < MAX_PLAYERS; i++) {
+		if (cstates_fd[i] != client_fd)
 			continue;
 		return i;
 	}
@@ -66,7 +67,7 @@ void resetPlayerData(PlayerData *const player)
 	player->x	   = 8;
 	player->z	   = 8;
 	player->y	   = 80;
-	player->flags |= 0x02;
+	player->not_spawned = true;
 	player->grounded_y = 0;
 	for (int i = 0; i < 41; i++) {
 		player->inventory_items[i] = 0;
@@ -76,7 +77,7 @@ void resetPlayerData(PlayerData *const player)
 		player->craft_items[i] = 0;
 		player->craft_count[i] = 0;
 	}
-	player->flags &= ~0x80;
+	player->craft_items_lock = false;
 }
 
 // Assigns the given data to a player_data entry
@@ -89,7 +90,7 @@ int reservePlayerData(const int client_fd, const uint8_t *const uuid, const char
 			player_data[i].client_fd = client_fd;
 			memcpy(player_data[i].name, name, 16);
 			// Flag player as loading
-			player_data[i].flags |= 0x20;
+			player_data[i].client_loading = true;
 			player_data[i].flagval_16 = 0;
 			// Reset their recently visited chunk list
 			for (int j = 0; j < VISITED_HISTORY; j++) {
@@ -114,7 +115,7 @@ int reservePlayerData(const int client_fd, const uint8_t *const uuid, const char
 		if (player_data_count >= MAX_PLAYERS)
 			return 1;
 		player_data[i].client_fd = client_fd;
-		player_data[i].flags |= 0x20;
+		player_data[i].client_loading = true;
 		player_data[i].flagval_16 = 0;
 		memcpy(player_data[i].uuid, uuid, 16);
 		memcpy(player_data[i].name, name, 16);
@@ -172,7 +173,7 @@ void handlePlayerDisconnect(const int client_fd)
 		for (int j = 0; j < MAX_PLAYERS; j++) {
 			if (player_data[j].client_fd == client_fd)
 				continue;
-			if (player_data[j].flags & 0x20)
+			if (player_data[j].client_loading)
 				continue;
 			// Send chat message
 			sc_systemChat(player_data[j].client_fd, (char *)recv_buffer,
@@ -183,9 +184,9 @@ void handlePlayerDisconnect(const int client_fd)
 		break;
 	}
 	// Find the client state entry and reset it
-	for (int i = 0; i < MAX_PLAYERS * 2; i += 2) {
-		if (client_states[i] == client_fd) {
-			client_states[i] = -1;
+	for (int i = 0; i < MAX_PLAYERS; i++) {
+		if (cstates_fd[i] == client_fd) {
+			cstates_fd[i] = -1;
 			return;
 		}
 	}
@@ -209,7 +210,7 @@ void handlePlayerJoin(PlayerData *const player)
 	}
 
 	// Clear "client loading" flag and fallback timer
-	player->flags &= ~0x20;
+	player->client_loading = false;
 	player->flagval_16 = 0;
 }
 
@@ -363,11 +364,11 @@ void spawnPlayer(PlayerData *const player)
 	float spawn_x = 8.5f, spawn_y = 80.0f, spawn_z = 8.5f;
 	float spawn_yaw = 0.0f, spawn_pitch = 0.0f;
 
-	if (player->flags & 0x02) { // Is this a new player?
+	if (player->not_spawned) { // Is this a new player?
 		// Determine spawning Y coordinate based on terrain height
 		spawn_y	  = getHeightAt(8, 8) + 1;
 		player->y = spawn_y;
-		player->flags &= ~0x02;
+		player->not_spawned = false;
 	} else { // Not a new player
 		// Calculate spawn position from player data
 		spawn_x	    = (float)player->x + 0.5;
@@ -388,7 +389,7 @@ void spawnPlayer(PlayerData *const player)
 		player->craft_items[i] = 0;
 		player->craft_count[i] = 0;
 	}
-	player->flags &= ~0x80;
+	player->craft_items_lock = false;
 
 	// Sync client inventory and hotbar
 	for (uint8_t i = 0; i < 41; i++) {
@@ -435,16 +436,13 @@ void spawnPlayer(PlayerData *const player)
 // Broadcasts a player's entity metadata (sneak/sprint state) to other players
 void broadcastPlayerMetadata(PlayerData *const player)
 {
-	const bool sneaking  = (player->flags & 0x04) != 0;
-	const bool sprinting = (player->flags & 0x08) != 0;
-
 	uint8_t entity_bit_mask = 0;
-	if (sneaking)
+	if (player->sneaking)
 		entity_bit_mask |= 0x02;
-	if (sprinting)
+	if (player->sprinting)
 		entity_bit_mask |= 0x08;
 
-	const int pose = sneaking ? 5 : 0;
+	const int pose = player->sneaking ? 5 : 0;
 
 	const EntityData metadata[] = { {
 					  0, // Index (Entity Bit Mask)
@@ -465,7 +463,7 @@ void broadcastPlayerMetadata(PlayerData *const player)
 			continue;
 		if (client_fd == player->client_fd)
 			continue;
-		if (other_player->flags & 0x20)
+		if (other_player->client_loading)
 			continue;
 
 		sc_setEntityMetadata(client_fd, player->client_fd, metadata, 2);
@@ -510,7 +508,7 @@ void broadcastMobMetadata(int client_fd, const int entity_id)
 
 			if (client_fd == -1)
 				continue;
-			if (player->flags & 0x20)
+			if (player->client_loading)
 				continue;
 
 			sc_setEntityMetadata(client_fd, entity_id, metadata, length);
@@ -546,7 +544,7 @@ void failBlockChange(const short x, const uint8_t y, const short z, const uint8_
 	for (int i = 0; i < MAX_PLAYERS; i++) {
 		if (player_data[i].client_fd == -1)
 			continue;
-		if (player_data[i].flags & 0x20)
+		if (player_data[i].client_loading)
 			continue;
 		// Reset the block they tried to change
 		sc_blockUpdate(player_data[i].client_fd, x, y, z, before);
@@ -563,7 +561,7 @@ uint8_t makeBlockChange(const short x, const uint8_t y, const short z, const enu
 	for (int i = 0; i < MAX_PLAYERS; i++) {
 		if (player_data[i].client_fd == -1)
 			continue;
-		if (player_data[i].flags & 0x20)
+		if (player_data[i].client_loading)
 			continue;
 		sc_blockUpdate(player_data[i].client_fd, x, y, z, block);
 	}
@@ -1196,6 +1194,7 @@ void playPickupAnimation(const PlayerData *const player, const uint16_t item, co
 	sc_removeEntity(player->client_fd, -1);
 }
 
+// TODO enum the actions ;)
 void handlePlayerAction(PlayerData *const player, const int action, const short x, const short y, const short z)
 {
 	// Re-sync slot when player drops an item
@@ -1210,7 +1209,7 @@ void handlePlayerAction(PlayerData *const player, const int action, const short 
 	if (action == 5) {
 		// Reset eating timer and clear eating flag
 		player->flagval_16 = 0;
-		player->flags &= ~0x10;
+		player->eating = false;
 	}
 
 	// Ignore further actions not pertaining to mining blocks
@@ -1279,7 +1278,7 @@ void handlePlayerUseItem(PlayerData *const player, short x, short y, short z, co
 	uint16_t *const item	= &player->inventory_items[player->hotbar];
 
 	// Check interaction with containers when not sneaking
-	if (!(player->flags & 0x04) && face != 255) {
+	if (!player->sneaking && face != 255) {
 		if (target == B_crafting_table) {
 			sc_openScreen(player->client_fd, 12, "Crafting", 8);
 			return;
@@ -1327,7 +1326,7 @@ void handlePlayerUseItem(PlayerData *const player, short x, short y, short z, co
 			// terrible idea for obvious reasons.
 			memcpy(player->craft_items, &storage_ptr, sizeof(storage_ptr));
 			// Flag craft_items as locked due to holding a pointer
-			player->flags |= 0x80;
+			player->craft_items_lock = true;
 			// Show the player the chest UI
 			sc_openScreen(player->client_fd, 2, "Chest", 5);
 			// Load the slots of the chest from the block_changes array.
@@ -1370,7 +1369,7 @@ void handlePlayerUseItem(PlayerData *const player, short x, short y, short z, co
 	} else if (handlePlayerEating(player, true)) {
 		// Reset eating timer and set eating flag
 		player->flagval_16 = 0;
-		player->flags |= 0x10;
+		player->eating = true;
 	} else if (getItemDefensePoints(*item) != 0) {
 		// For some reason, this action is sent twice when looking at a block
 		// Ignore the variant that has coordinates
@@ -1528,7 +1527,7 @@ void interactEntity(const int entity_id, const int interactor_id)
 
 			if (client_fd == -1)
 				continue;
-			if (player->flags & 0x20)
+			if (player->client_loading)
 				continue;
 
 			sc_entityAnimation(client_fd, interactor_id, 0);
@@ -1548,8 +1547,7 @@ void hurtEntity(const int entity_id, const int attacker_id, const uint8_t damage
 		if (getPlayerData(attacker_id, &player))
 			return;
 
-		// Check if attack cooldown flag is set
-		if (player->flags & 0x01)
+		if (player->attack_cooldown)
 			return;
 
 		// Scale damage based on held item
@@ -1567,8 +1565,7 @@ void hurtEntity(const int entity_id, const int attacker_id, const uint8_t damage
 		else if (held_item == I_netherite_sword)
 			damage *= 8;
 
-		// Enable attack cooldown
-		player->flags |= 0x01;
+		player->attack_cooldown = true;
 		player->flagval_8 = 0;
 	}
 
@@ -1730,7 +1727,7 @@ void handleServerTick(const int64_t time_since_last_tick)
 		PlayerData *const player = &player_data[i];
 		if (player->client_fd == -1)
 			continue; // Skip offline players
-		if (player->flags & 0x20) { // Check "client loading" flag
+		if (player->client_loading) {
 			// If 3 seconds (60 vanilla ticks) have passed, assume player has loaded
 			player->flagval_16++;
 			if (player->flagval_16 > (uint16_t)(3 * TICKS_PER_SECOND)) {
@@ -1739,18 +1736,18 @@ void handleServerTick(const int64_t time_since_last_tick)
 				continue;
 		}
 		// Reset player attack cooldown
-		if (player->flags & 0x01) {
+		if (player->attack_cooldown) {
 			if (player->flagval_8 >= (uint8_t)(0.6f * TICKS_PER_SECOND)) {
-				player->flags &= ~0x01;
+				player->attack_cooldown = false;
 				player->flagval_8 = 0;
 			} else
 				player->flagval_8++;
 		}
 		// Handle eating animation
-		if (player->flags & 0x10) {
+		if (player->eating) {
 			if (player->flagval_16 >= (uint16_t)(1.6f * TICKS_PER_SECOND)) {
 				handlePlayerEating(&player_data[i], false);
-				player->flags &= ~0x10;
+				player->eating = false;
 				player->flagval_16 = 0;
 			} else
 				player->flagval_16++;
@@ -1758,7 +1755,7 @@ void handleServerTick(const int64_t time_since_last_tick)
 // Reset movement update cooldown if not broadcasting every update
 // Effectively ties player movement updates to the tickrate
 		if (!BROADCAST_ALL_MOVEMENT)
-			player->flags &= ~0x40;
+			player->movement_update_cooldown = false;
 		// Below this, process events that happen once per second
 		if (server_ticks % (uint32_t)TICKS_PER_SECOND != 0)
 			continue;
@@ -2051,7 +2048,7 @@ void broadcastChestUpdate(const int origin_fd, const uint8_t *const storage_ptr,
 	for (int i = 0; i < MAX_PLAYERS; i++) {
 		if (player_data[i].client_fd == -1)
 			continue;
-		if (player_data[i].flags & 0x20)
+		if (player_data[i].client_loading)
 			continue;
 		// Filter for players that have this chest open
 		if (memcmp(player_data[i].craft_items, &storage_ptr, sizeof(storage_ptr)) != 0)

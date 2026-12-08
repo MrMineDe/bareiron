@@ -671,7 +671,7 @@ int cs_clickContainer(const int client_fd)
 			p_count = storage_ptr + (slot - 41) * 3 + 2;
 		} else {
 			// Prevent accessing crafting-related slots when craft_items is locked
-			if (slot > 40 && player->flags & 0x80)
+			if (slot > 40 && player->craft_items_lock)
 				return 1;
 			p_item	= &player->inventory_items[slot];
 			p_count = &player->inventory_count[slot];
@@ -833,7 +833,7 @@ int cs_swingArm(const int client_fd)
 			continue;
 		if (other_player->client_fd == player->client_fd)
 			continue;
-		if (other_player->flags & 0x20)
+		if (other_player->client_loading)
 			continue;
 
 		sc_entityAnimation(other_player->client_fd, player->client_fd, animation);
@@ -892,7 +892,7 @@ int cs_closeContainer(const int client_fd)
 		player->craft_items[i] = 0;
 		player->craft_count[i] = 0;
 		// Unlock craft_items
-		player->flags &= ~0x80;
+		player->craft_items_lock = false;
 	}
 
 	givePlayerItem(player, player->flagval_16, player->flagval_8);
@@ -1181,7 +1181,7 @@ int cs_chat(const int client_fd)
 		for (int i = 0; i < MAX_PLAYERS; i++) {
 			if (player_data[i].client_fd == -1)
 				continue;
-			if (player_data[i].flags & 0x20)
+			if (player_data[i].client_loading)
 				continue;
 			sc_systemChat(player_data[i].client_fd, (char *)recv_buffer,
 				      message_len + name_len + 3);
@@ -1328,6 +1328,7 @@ int sc_removeEntity(const int client_fd, const int entity_id)
 // C->S Player Input
 int cs_playerInput(const int client_fd)
 {
+	constexpr uint8_t SNEAKING_BIT = 0x20;
 	const uint8_t flags = readByte(client_fd);
 
 	PlayerData *player;
@@ -1335,10 +1336,7 @@ int cs_playerInput(const int client_fd)
 		return 1;
 
 	// Set or clear sneaking flag
-	if (flags & 0x20)
-		player->flags |= 0x04;
-	else
-		player->flags &= ~0x04;
+	player->sneaking = (flags & SNEAKING_BIT) != 0;
 
 	broadcastPlayerMetadata(player);
 
@@ -1358,9 +1356,9 @@ int cs_playerCommand(const int client_fd)
 
 	// Handle sprinting
 	if (action == 1)
-		player->flags |= 0x08;
+		player->sprinting = true;
 	else if (action == 2)
-		player->flags &= ~0x08;
+		player->sprinting = false;
 
 	broadcastPlayerMetadata(player);
 

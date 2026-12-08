@@ -5,7 +5,8 @@
 
 #include "globals.h"
 
-extern enum CLIENT_STATE client_states[MAX_PLAYERS * 2];
+extern int cstates_fd[MAX_PLAYERS];
+extern enum CLIENT_STATE cstates[MAX_PLAYERS];
 
 void setClientState(int client_fd, enum CLIENT_STATE new_state);
 enum CLIENT_STATE getClientState(int client_fd);

@@ -72,6 +72,7 @@ void handlePacket(const int client_fd, const int length, const int packet_id, co
 
 	switch (packet_id) {
 	case 0x00:
+		printf ("receiving 0x00 (STATE: %d)\n", state);
 		if (state == CSTATE_NONE) {
 			if (cs_handshake(client_fd))
 				break;
@@ -145,7 +146,7 @@ void handlePacket(const int client_fd, const int length, const int packet_id, co
 				if (player_data[i].client_fd == -1)
 					continue;
 				// Note that this will also filter out the joining player
-				if (player_data[i].flags & 0x20)
+				if (player_data[i].client_loading)
 					continue;
 				sc_playerInfoUpdateAddPlayer(client_fd, player_data[i]);
 				sc_spawnEntityPlayer(client_fd, player_data[i]);
@@ -271,9 +272,9 @@ void handlePacket(const int client_fd, const int length, const int packet_id, co
 			// then we lose precision. While position is stored using integers,
 			// here the client gives us doubles and floats directly.
 			if (!BROADCAST_ALL_MOVEMENT) {
-				should_broadcast = !(player->flags & 0x40);
+				should_broadcast = !(player->movement_update_cooldown);
 				if (should_broadcast)
-					player->flags |= 0x40;
+					player->movement_update_cooldown = true;
 			}
 
 			// If applicable, broadcast only every client_count-th movement update
@@ -298,7 +299,7 @@ void handlePacket(const int client_fd, const int length, const int packet_id, co
 				for (int i = 0; i < MAX_PLAYERS; i++) {
 					if (player_data[i].client_fd == -1)
 						continue;
-					if (player_data[i].flags & 0x20)
+					if (player_data[i].client_loading)
 						continue;
 					if (player_data[i].client_fd == client_fd)
 						continue;
@@ -331,7 +332,7 @@ void handlePacket(const int client_fd, const int length, const int packet_id, co
 				player->saturation = 200;
 				sc_setHealth(client_fd, player->health, player->hunger,
 					     player->saturation);
-			} else if (player->flags & 0x08) {
+			} else if (player->sprinting) {
 				player->saturation -= 1;
 			}
 
@@ -591,13 +592,13 @@ int main()
 	int clients[MAX_PLAYERS], client_index = 0;
 	for (int i = 0; i < MAX_PLAYERS; i++) {
 		clients[i]		 = -1;
-		client_states[i * 2]	 = -1;
+		cstates_fd[i]		 = -1;
 		player_data[i].client_fd = -1;
 	}
 
 	// Create server TCP socket
 	int		   server_fd;
-	constexpr uint8_t opt = 1;
+	constexpr int opt = 1;
 	struct sockaddr_in server_addr, client_addr;
 	socklen_t	   addr_len = sizeof(client_addr);
 
