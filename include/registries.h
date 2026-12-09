@@ -12,6 +12,9 @@ extern const uint8_t	network_block_palette[483]; // Block palette as VarInt buff
 extern const uint16_t B_to_I[256]; // Block-to-item mapping
 uint8_t		I_to_B(const uint16_t item); // Item-to-block mapping
 
+constexpr uint8_t UUID_LEN = 16;
+constexpr uint8_t NAME_LEN = 16;
+
 // Block identifiers
 enum Block : uint8_t {
 	B_air				= 0,
@@ -1907,6 +1910,105 @@ enum Entity : uint8_t {
       E_zombie_horse = 146,
       E_zombie_villager = 147,
       E_zombified_piglin = 148,
+};
+
+enum PacketIdStatus : uint8_t {
+	PS_status_request = 0,
+	PS_ping_request = 1,
+};
+
+enum PacketIdLogin : uint8_t {
+	PL_cookie_response = 4,
+	PL_custom_query_answer = 2,
+	PL_hello = 0,
+	PL_key = 1,
+	PL_login_acknowledged = 3,
+};
+
+enum PacketIdHandshake : uint8_t {
+	PH_intention = 0,
+};
+
+enum PacketIdConfiguration : uint8_t {
+	PC_client_information = 0,
+	PC_cookie_response = 1,
+	PC_custom_payload = 2,
+	PC_finish_configuration = 3,
+	PC_keep_alive = 4,
+	PC_pong = 5,
+	PC_resource_pack = 6,
+	PC_select_known_packs = 7,
+	PC_custom_click_action = 8,
+};
+
+enum PacketIdPlay : uint8_t {
+	PP_ = 0,
+	PP_accept_teleportation = 0,
+	PP_block_entity_tag_query = 1,
+	PP_bundle_item_selected = 2,
+	PP_change_difficulty = 3,
+	PP_change_game_mode = 4,
+	PP_chat = 8,
+	PP_chat_ack = 5,
+	PP_chat_command = 6,
+	PP_chat_command_signed = 7,
+	PP_chat_session_update = 9,
+	PP_chunk_batch_received = 10,
+	PP_client_command = 11,
+	PP_client_information = 13,
+	PP_client_tick_end = 12,
+	PP_command_suggestion = 14,
+	PP_configuration_acknowledged = 15,
+	PP_container_button_click = 16,
+	PP_container_click = 17,
+	PP_container_close = 18,
+	PP_container_slot_state_changed = 19,
+	PP_cookie_response = 20,
+	PP_custom_click_action = 65,
+	PP_custom_payload = 21,
+	PP_debug_sample_subscription = 22,
+	PP_edit_book = 23,
+	PP_entity_tag_query = 24,
+	PP_interact = 25,
+	PP_jigsaw_generate = 26,
+	PP_keep_alive = 27,
+	PP_lock_difficulty = 28,
+	PP_move_player_pos = 29,
+	PP_move_player_pos_rot = 30,
+	PP_move_player_rot = 31,
+	PP_move_player_status_only = 32,
+	PP_move_vehicle = 33,
+	PP_paddle_boat = 34,
+	PP_pick_item_from_block = 35,
+	PP_pick_item_from_entity = 36,
+	PP_ping_request = 37,
+	PP_place_recipe = 38,
+	PP_player_abilities = 39,
+	PP_player_action = 40,
+	PP_player_command = 41,
+	PP_player_input = 42,
+	PP_player_loaded = 43,
+	PP_pong = 44,
+	PP_recipe_book_change_settings = 45,
+	PP_recipe_book_seen_recipe = 46,
+	PP_rename_item = 47,
+	PP_resource_pack = 48,
+	PP_seen_advancements = 49,
+	PP_select_trade = 50,
+	PP_set_beacon = 51,
+	PP_set_carried_item = 52,
+	PP_set_command_block = 53,
+	PP_set_command_minecart = 54,
+	PP_set_creative_mode_slot = 55,
+	PP_set_jigsaw_block = 56,
+	PP_set_structure_block = 57,
+	PP_set_test_block = 58,
+	PP_sign_update = 59,
+	PP_swing = 60,
+	PP_teleport_to_entity = 61,
+	PP_test_instance_block_action = 62,
+	PP_use_item = 64,
+	PP_use_item_on = 63,
 };
 
 #endif

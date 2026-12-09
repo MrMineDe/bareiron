@@ -24,6 +24,7 @@ int cs_interact(int client_fd);
 int cs_playerInput(int client_fd);
 int cs_playerCommand(int client_fd);
 int cs_playerLoaded(int client_fd);
+int cs_movePlayerStatusOnly(const int client_fd, const enum PacketIdPlay id);
 
 // Clientbound packets
 int sc_statusResponse(int client_fd);

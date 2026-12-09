@@ -1,5 +1,7 @@
+#include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #ifdef ESP_PLATFORM
 #include "lwip/sockets.h"
@@ -160,6 +162,7 @@ int cs_clientInformation(const int client_fd)
 }
 
 // S->C Clientbound Known Packs
+// TODO needed?
 int sc_knownPacks(const int client_fd)
 {
 	printf("Sending Server's Known Packs\n\n");
@@ -186,6 +189,268 @@ int cs_pluginMessage(const int client_fd)
 		printf("  Brand: \"%s\"\n", recv_buffer);
 	}
 	printf("\n");
+	return 0;
+}
+
+// TODO can this function even fail?
+int cs_movePlayerStatusOnly(const int client_fd, const enum PacketIdPlay id) {
+	double	x, y, z;
+	float	yaw, pitch;
+	uint8_t on_ground;
+
+	// Read player position (and rotation)
+	if (id == PP_move_player_pos)
+		cs_setPlayerPosition(client_fd, &x, &y, &z, &on_ground);
+	else if (id == PP_move_player_rot)
+		cs_setPlayerRotation(client_fd, &yaw, &pitch, &on_ground);
+	else if (id == PP_move_player_status_only)
+		cs_setPlayerMovementFlags(client_fd, &on_ground);
+	else // PP_move_player_pos_rot
+		cs_setPlayerPositionAndRotation(client_fd, &x, &y, &z, &yaw, &pitch,
+						&on_ground);
+
+	PlayerData *player;
+	assert(getPlayerData(client_fd, &player));
+
+	const uint8_t block_feet = getBlockAt(player->x, player->y, player->z);
+	const uint8_t swimming   = block_feet >= B_water && block_feet < B_water + 8;
+
+	// Handle fall damage
+	if (on_ground) {
+		const int16_t damage = player->grounded_y - player->y - 3;
+		if (damage > 0 && (GAMEMODE == GAMEMODE_SURVIVAL || GAMEMODE == GAMEMODE_ADVENTURE) && !swimming) {
+			hurtEntity(client_fd, -1, D_fall, damage);
+		}
+		player->grounded_y = player->y;
+	} else if (swimming) {
+		player->grounded_y = player->y;
+	}
+
+	// Don't continue if all we got were flags
+	if (id == PP_move_player_status_only)
+		return 0;
+
+	// Update rotation in player data (if applicable)
+	if (id != PP_move_player_pos) {
+		player->yaw   = ((short)(yaw + 540) % 360 - 180) * 127 / 180;
+		player->pitch = pitch / 90.0f * 127.0f;
+	}
+
+	// Whether to broadcast player position to other players
+	bool should_broadcast = true;
+
+	// If applicable, tie movement updates to the tickrate by using
+	// a flag that gets reset on every tick. It might sound better
+	// to just make the tick handler broadcast position updates, but
+	// then we lose precision. While position is stored using integers,
+	// here the client gives us doubles and floats directly.
+	if (!BROADCAST_ALL_MOVEMENT) {
+		should_broadcast = !(player->movement_update_cooldown);
+		if (should_broadcast)
+			player->movement_update_cooldown = true;
+	}
+
+	// If applicable, broadcast only every client_count-th movement update
+	if (SCALE_MOVEMENT_UPDATES_TO_PLAYER_COUNT) {
+		if (++player->packets_since_update[0] < client_count) {
+			should_broadcast = false;
+		} else {
+			// Note that this does not explicitly set should_broadcast to true
+			// This allows the above BROADCAST_ALL_MOVEMENT check to compound
+			// Whether that's ever favorable is up for debate
+			player->packets_since_update[0] = 0;
+		}
+	}
+
+	if (should_broadcast) {
+		// If the packet had no rotation data, calculate it from player data
+		if (id == 0x1D) {
+			yaw   = player->yaw * 180 / 127;
+			pitch = player->pitch * 90 / 127;
+		}
+		// Send current position data to all connected players
+		for (int i = 0; i < MAX_PLAYERS; i++) {
+			if (player_data[i].client_fd == -1)
+				continue;
+			if (player_data[i].client_loading)
+				continue;
+			if (player_data[i].client_fd == client_fd)
+				continue;
+			if (id == 0x1F) {
+				sc_updateEntityRotation(player_data[i].client_fd,
+							client_fd, player->yaw,
+							player->pitch);
+			} else {
+				sc_teleportEntity(player_data[i].client_fd,
+						  client_fd, x, y, z, yaw, pitch);
+			}
+			sc_setHeadRotation(player_data[i].client_fd, client_fd,
+					   player->yaw);
+		}
+	}
+
+	// Don't continue if all we got was rotation data
+	if (id == PP_move_player_rot)
+		return 0;
+
+	// Players send movement packets roughly 20 times per second when
+	// moving, and much less frequently when standing still. We can
+	// use this correlation between actions and packet count to cheaply
+	// simulate hunger with a timer-based system, where the timer ticks
+	// down with each position packet. The timer value itself then
+	// naturally works as a substitute for saturation.
+	if (player->saturation == 0) {
+		if (player->hunger > 0)
+			player->hunger--;
+		player->saturation = 200;
+		sc_setHealth(client_fd, player->health, player->hunger,
+			     player->saturation);
+	} else if (player->sprinting) {
+		player->saturation -= 1;
+	}
+
+	// Cast the values to short to get integer position
+	short cx = x, cy = y, cz = z;
+	if (x < 0)
+		cx -= 1;
+	if (z < 0)
+		cz -= 1;
+	// Determine the player's chunk coordinates
+	const short _x = (cx < 0 ? cx - 16 : cx) / 16, _z = (cz < 0 ? cz - 16 : cz) / 16;
+	// Calculate distance between previous and current chunk coordinates
+	short dx = _x - (player->x < 0 ? player->x - 16 : player->x) / 16;
+	short dz = _z - (player->z < 0 ? player->z - 16 : player->z) / 16;
+
+	// Prevent players from leaving the world
+	if (cy < 0) {
+		cy		   = 0;
+		player->grounded_y = 0;
+		sc_synchronizePlayerPosition(client_fd, cx, 0, cz,
+					     player->yaw * 180 / 127,
+					     player->pitch * 90 / 127);
+	} else if (cy > 255) {
+		cy = 255;
+		sc_synchronizePlayerPosition(client_fd, cx, 255, cz,
+					     player->yaw * 180 / 127,
+					     player->pitch * 90 / 127);
+	}
+
+	// Update position in player data
+	player->x = cx;
+	player->y = cy;
+	player->z = cz;
+
+	// Exit early if no chunk borders were crossed
+	if (dx == 0 && dz == 0)
+		return 0;
+
+	// Check if the player has recently been in this chunk
+	bool found = false;
+	for (int i = 0; i < VISITED_HISTORY; i++) {
+		if (player->visited_x[i] == _x && player->visited_z[i] == _z) {
+			found = true;
+			break;
+		}
+	}
+	if (found)
+		return 0;
+
+	// Update player's recently visited chunks
+	for (int i = 0; i < VISITED_HISTORY - 1; i++) {
+		player->visited_x[i] = player->visited_x[i + 1];
+		player->visited_z[i] = player->visited_z[i + 1];
+	}
+	player->visited_x[VISITED_HISTORY - 1] = _x;
+	player->visited_z[VISITED_HISTORY - 1] = _z;
+
+	const uint32_t r = fast_rand();
+	// One in every 4 new chunks spawns a mob
+	if ((r & 3) == 0) {
+		// The mob is placed in the middle of the new chunk row,
+		// at a random position within the chunk
+		const short mob_x = (_x + dx * VIEW_DISTANCE) * 16 + ((r >> 4) & 15);
+		const short mob_z = (_z + dz * VIEW_DISTANCE) * 16 + ((r >> 8) & 15);
+		// Start at the Y coordinate of the spawning player and move upward
+		// until a valid space is found
+		uint8_t mob_y = cy - 8;
+		uint8_t b_low = getBlockAt(mob_x, mob_y - 1, mob_z);
+		uint8_t b_mid = getBlockAt(mob_x, mob_y, mob_z);
+		uint8_t b_top = getBlockAt(mob_x, mob_y + 1, mob_z);
+		while (mob_y < 255) {
+			if ( // Solid block below, non-solid(spawnable) at feet and above
+				!isPassableBlock(b_low) &&
+				isPassableSpawnBlock(b_mid) &&
+				isPassableSpawnBlock(b_top))
+				break;
+			b_low = b_mid;
+			b_mid = b_top;
+			b_top = getBlockAt(mob_x, mob_y + 2, mob_z);
+			mob_y++;
+		}
+		if (mob_y != 255) {
+			// Spawn passive mobs above ground during the day,
+			// or hostiles underground and during the night
+			if ((world_time < 13000 || world_time > 23460) &&
+			    mob_y > 48) {
+				const uint32_t mob_choice = (r >> 12) & 3;
+				if (mob_choice == 0)
+					spawnMob(E_chicken, mob_x, mob_y, mob_z,
+						 4);
+				else if (mob_choice == 1)
+					spawnMob(E_cow, mob_x, mob_y, mob_z,
+						 10);
+				else if (mob_choice == 2)
+					spawnMob(E_pig, mob_x, mob_y, mob_z,
+						 10);
+				else if (mob_choice == 3)
+					spawnMob(E_sheep, mob_x, mob_y, mob_z,
+						 8);
+			} else {
+				spawnMob(145, mob_x, mob_y, mob_z, 20); // Zombie
+			}
+		}
+	}
+
+	clock_t start, end;
+	if (DEV_LOG_CHUNK_GENERATION) {
+		printf("Sending new chunks (%d, %d)\n", _x, _z);
+		start = clock();
+	}
+
+	sc_setCenterChunk(client_fd, _x, _z);
+
+	int count = 0;
+	while (dx != 0) {
+		sc_chunkDataAndUpdateLight(client_fd, _x + dx * VIEW_DISTANCE, _z);
+		count++;
+		for (int i = 1; i <= VIEW_DISTANCE; i++) {
+			sc_chunkDataAndUpdateLight(client_fd,
+						   _x + dx * VIEW_DISTANCE, _z - i);
+			sc_chunkDataAndUpdateLight(client_fd,
+						   _x + dx * VIEW_DISTANCE, _z + i);
+			count += 2;
+		}
+		dx += dx > 0 ? -1 : 1;
+	}
+	while (dz != 0) {
+		sc_chunkDataAndUpdateLight(client_fd, _x, _z + dz * VIEW_DISTANCE);
+		count++;
+		for (int i = 1; i <= VIEW_DISTANCE; i++) {
+			sc_chunkDataAndUpdateLight(client_fd, _x - i,
+						   _z + dz * VIEW_DISTANCE);
+			sc_chunkDataAndUpdateLight(client_fd, _x + i,
+						   _z + dz * VIEW_DISTANCE);
+			count += 2;
+		}
+		dz += dz > 0 ? -1 : 1;
+	}
+
+	if (DEV_LOG_CHUNK_GENERATION) {
+		end		= clock();
+		double total_ms = (double)(end - start) / CLOCKS_PER_SEC * 1000;
+		printf("Generated %d chunks in %.0f ms (%.2f ms per chunk)\n", count,
+		       total_ms, total_ms / (double)count);
+	}
 	return 0;
 }
 
