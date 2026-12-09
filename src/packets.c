@@ -1,12 +1,12 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-#include <time.h>
 
 #ifdef ESP_PLATFORM
 #include "lwip/sockets.h"
 #include "lwip/netdb.h"
 #include "esp_task_wdt.h"
+#include "esp_timer.h"
 #else
 #ifdef _WIN32
 #include <winsock2.h>
@@ -14,6 +14,7 @@
 #else
 #include <arpa/inet.h>
 #endif
+#include <time.h>
 #include <unistd.h>
 #endif
 
@@ -210,7 +211,7 @@ int cs_movePlayerStatusOnly(const int client_fd, const enum PacketIdPlay id) {
 						&on_ground);
 
 	PlayerData *player;
-	assert(getPlayerData(client_fd, &player));
+	assert(!getPlayerData(client_fd, &player)); // TODO remove assert
 
 	const uint8_t block_feet = getBlockAt(player->x, player->y, player->z);
 	const uint8_t swimming   = block_feet >= B_water && block_feet < B_water + 8;

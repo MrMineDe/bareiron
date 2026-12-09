@@ -5,14 +5,8 @@
 
 #include "globals.h"
 #include "packets.h"
-#include "worldgen.h"
 #include "tools.h"
 #include <string.h>
-#ifdef ESP_PLATFORM
-#include "esp_timer.h"
-#else
-#include <time.h>
-#endif
 
 /**
  * Routes an incoming packet to its packet handler or procedure.
@@ -40,68 +34,28 @@
  * and I don't want to risk refactoring anything this close to release.
  */
 // TODO move enums to PascalCase
-void handlePacketConfiguration(const int client_fd, const int length, const enum PacketIdConfiguration id);
-void handlePacketBroken(const int client_fd, const int length, const uint8_t id, const enum CLIENT_STATE state);
+static void handlePacketHandshake(const int client_fd, const int length, const enum PacketIdHandshake id);
+static void handlePacketStatus(const int client_fd, const int length, const enum PacketIdStatus id);
+static void handlePacketLogin(const int client_fd, const int length, const enum PacketIdLogin id);
+static void handlePacketConfiguration(const int client_fd, const int length, const enum PacketIdConfiguration id);
+static void handlePacketPlay(const int client_fd, const int length, const enum PacketIdPlay id);
+static void handlePacketBroken(const int client_fd, const int length, const uint8_t id, const enum CLIENT_STATE state);
 
-void handlePacket2(const int client_fd, const int length, const uint8_t packet_id, const enum CLIENT_STATE state) 
+void handlePacket(const int client_fd, const int length, const uint8_t packet_id, const enum CLIENT_STATE state) 
 {
 	const uint64_t bytes_received_start = total_bytes_received;
 	switch (state) {
 	case CSTATE_NONE: {
 		const enum PacketIdHandshake id = packet_id;
-		switch (id) {
-		case PH_intention: {
-			cs_handshake(client_fd);
-			break;
-		} default: {
-			handlePacketBroken(client_fd, length, packet_id, state);
-			break;
-		}}
+		handlePacketHandshake(client_fd, length, id);
 		break;
 	} case CSTATE_STATUS: {
 		const enum PacketIdStatus id = packet_id;
-		switch (id) {
-		case PS_status_request: {
-			sc_statusResponse(client_fd);
-			break;
-		} case PS_ping_request: {
-			// No need for a packet handler, just echo back the long verbatim
-			writeByte(client_fd, 9); // TODO magic numbers
-			writeByte(client_fd, 0x01); // TODO as well
-			writeUint64(client_fd, readUint64(client_fd));
-			// Close connection after this
-			recv_count = 0;
-			return; // TODO
-			break;
-		} default: {
-			handlePacketBroken(client_fd, length, packet_id, state);
-			break;
-		}}
+		handlePacketStatus(client_fd, length, id);
 		break;
 	} case CSTATE_LOGIN: {
 		const enum PacketIdLogin id = packet_id;
-		switch(id) {
-		case PL_hello: {
-			uint8_t uuid[UUID_LEN];
-			char	name[NAME_LEN];
-			assert(!cs_loginStart(client_fd, uuid, name)); // TODO add error handling back
-			assert(!reservePlayerData(client_fd, uuid, name));
-			assert(!sc_loginSuccess(client_fd, uuid, name));
-			break;
-		} case PL_key: {
-			break;
-		} case PL_custom_query_answer: {
-			break;
-		} case PL_login_acknowledged: {
-			printf("Client Acknowledged Login\n\n");
-			setClientState(client_fd, CSTATE_CONFIGURATION);
-			break;
-		} case PL_cookie_response: {
-			break;
-		} default: {
-			handlePacketBroken(client_fd, length, packet_id, state);
-			break;
-		}}
+		handlePacketLogin(client_fd, length, id);
 		break;
 	} case CSTATE_TRANSFER: {
 	 	break;
@@ -110,13 +64,97 @@ void handlePacket2(const int client_fd, const int length, const uint8_t packet_i
 		handlePacketConfiguration(client_fd, length, id);
 	 	break;
 	} case CSTATE_PLAY: {
+		const enum PacketIdPlay id = packet_id;
+		handlePacketPlay(client_fd, length, id);
 	 	break;
-	} case CSTATE_NOT_ALLOCATED: {
+	} case CSTATE_NOT_ALLOCATED: [[fallthrough]];
+	default: {
 		unreachable();
+	}}
+
+	// Detect and fix incorrectly parsed packets
+	const int processed_length = total_bytes_received - bytes_received_start;
+	if (processed_length == length)
+		return;
+
+	if (length > processed_length) {
+		discard_all(client_fd, length - processed_length, false);
+	}
+
+	if (DEV_LOG_LENGTH_DISCREPANCY && processed_length != 0) {
+		printf("WARNING: Packet 0x");
+		if (packet_id < 16)
+			printf("0");
+		printf("%X parsed incorrectly!\n  Expected: %d, parsed: %d\n\n", packet_id, length,
+		       processed_length);
+	}
+	// I think this is redundant
+	// if (DEV_LOG_UNKNOWN_PACKETS && processed_length == 0) {
+	// 	printf("Unknown packet: 0x");
+	// 	if (packet_id < 16)
+	// 		printf("0");
+	// 	printf("%X, length: %d, state: %d\n\n", packet_id, length, state);
+	// }
+
+}
+
+static void handlePacketHandshake(const int client_fd, const int length, const enum PacketIdHandshake id) {
+	switch (id) {
+	case PH_intention: {
+		cs_handshake(client_fd);
+		break;
+	} default: {
+		handlePacketBroken(client_fd, length, id, CSTATE_NONE);
+		break;
 	}}
 }
 
-void handlePacketConfiguration(const int client_fd, const int length, const enum PacketIdConfiguration id) {
+static void handlePacketStatus(const int client_fd, const int length, const enum PacketIdStatus id) {
+	switch (id) {
+	case PS_status_request: {
+		sc_statusResponse(client_fd);
+		break;
+	} case PS_ping_request: {
+		// No need for a packet handler, just echo back the long verbatim
+		writeByte(client_fd, 9); // TODO magic numbers
+		writeByte(client_fd, 0x01); // TODO as well
+		writeUint64(client_fd, readUint64(client_fd));
+		// Close connection after this
+		recv_count = 0;
+		return; // TODO
+		break;
+	} default: {
+		handlePacketBroken(client_fd, length, id, CSTATE_STATUS);
+		break;
+	}}
+}
+
+static void handlePacketLogin(const int client_fd, const int length, const enum PacketIdLogin id) {
+	switch(id) {
+	case PL_hello: {
+		uint8_t uuid[UUID_LEN];
+		char	name[NAME_LEN];
+		assert(!cs_loginStart(client_fd, uuid, name)); // TODO add error handling back
+		assert(!reservePlayerData(client_fd, uuid, name));
+		assert(!sc_loginSuccess(client_fd, uuid, name));
+		break;
+	} case PL_key: {
+		break;
+	} case PL_custom_query_answer: {
+		break;
+	} case PL_login_acknowledged: {
+		printf("Client Acknowledged Login\n\n");
+		setClientState(client_fd, CSTATE_CONFIGURATION);
+		break;
+	} case PL_cookie_response: {
+		break;
+	} default: {
+		handlePacketBroken(client_fd, length, id, CSTATE_LOGIN);
+		break;
+	}}
+}
+
+static void handlePacketConfiguration(const int client_fd, const int length, const enum PacketIdConfiguration id) {
 	switch(id) {
 	case PC_client_information: {
 		assert(!cs_clientInformation(client_fd)); // TODO error handling
@@ -124,7 +162,7 @@ void handlePacketConfiguration(const int client_fd, const int length, const enum
 		assert(!sc_registries(client_fd));
 
 		if (SEND_BRAND)
-		        assert(sc_sendPluginMessage(client_fd, "minecraft:brand", (uint8_t *)brand, brand_len));
+		        assert(!sc_sendPluginMessage(client_fd, "minecraft:brand", (uint8_t *)brand, brand_len));
 
 		break;
 	} case PC_cookie_response: {
@@ -194,7 +232,7 @@ void handlePacketConfiguration(const int client_fd, const int length, const enum
 	}}
 }
 
-void handlePacketPlay(const int client_fd, const int length, const enum PacketIdPlay id) {
+static void handlePacketPlay(const int client_fd, const int length, const enum PacketIdPlay id) {
 	switch(id) {
 	case PP_accept_teleportation: {
 		break;
@@ -347,7 +385,7 @@ void handlePacketPlay(const int client_fd, const int length, const enum PacketId
 	}}
 }
 
-void handlePacketBroken(const int client_fd, const int length, const uint8_t id, const enum CLIENT_STATE state) {
+static void handlePacketBroken(const int client_fd, const int length, const uint8_t id, const enum CLIENT_STATE state) {
 	if (DEV_LOG_UNKNOWN_PACKETS) {
 		fputs("Unknown packet: 0x", stdout);
 		if (id < 16)
@@ -355,97 +393,4 @@ void handlePacketBroken(const int client_fd, const int length, const uint8_t id,
 		printf("%X, length: %d, state: %d\n\n", id, length, state);
 	}
 	discard_all(client_fd, length, false);
-}
-
-
-void handlePacket(const int client_fd, const int length, const int packet_id, const enum CLIENT_STATE state)
-{
-	// Count the amount of bytes received to catch length discrepancies
-	const uint64_t bytes_received_start = total_bytes_received;
-
-	switch (packet_id) {
-	case 0x00:
-		break;
-	case 0x01:
-		break;
-	case 0x02:
-		break;
-	case 0x03:
-		break;
-	case 0x07:
-		break;
-	case 0x08:
-		break;
-	case 0x0B:
-		break;
-	case 0x0C: // Client tick (ignored)
-		break;
-	case 0x11:
-		break;
-	case 0x12:
-		break;
-	case 0x1B:
-		break;
-	case 0x19:
-		break;
-	case 0x1D:
-	case 0x1E:
-	case 0x1F:
-	case 0x20:
-		break;
-
-	case 0x29:
-		break;
-
-	case 0x2A:
-		break;
-
-	case 0x2B:
-		break;
-	case 0x34:
-		break;
-	case 0x3C:
-		break;
-	case 0x28:
-		break;
-	case 0x3F:
-		break;
-	case 0x40:
-		if (state == CSTATE_PLAY)
-			cs_useItem(client_fd);
-		break;
-
-	default:
-		if (DEV_LOG_UNKNOWN_PACKETS) {
-			fputs("Unknown packet: 0x", stdout);
-			if (packet_id < 16)
-				fputs("0", stdout);
-			printf("%X, length: %d, state: %d\n\n", packet_id, length, state);
-		}
-		discard_all(client_fd, length, false);
-		break;
-	}
-
-	// Detect and fix incorrectly parsed packets
-	const int processed_length = total_bytes_received - bytes_received_start;
-	if (processed_length == length)
-		return;
-
-	if (length > processed_length) {
-		discard_all(client_fd, length - processed_length, false);
-	}
-
-	if (DEV_LOG_LENGTH_DISCREPANCY && processed_length != 0) {
-		printf("WARNING: Packet 0x");
-		if (packet_id < 16)
-			printf("0");
-		printf("%X parsed incorrectly!\n  Expected: %d, parsed: %d\n\n", packet_id, length,
-		       processed_length);
-	}
-	if (DEV_LOG_UNKNOWN_PACKETS && processed_length == 0) {
-		printf("Unknown packet: 0x");
-		if (packet_id < 16)
-			printf("0");
-		printf("%X, length: %d, state: %d\n\n", packet_id, length, state);
-	}
 }
