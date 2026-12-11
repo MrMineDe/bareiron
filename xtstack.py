@@ -10,30 +10,27 @@ Indirect calls (callx*) are listed and must be resolved with --indirect.
              [--overhead 0] [--objdump xtensa-esp32-elf-objdump]
              [--list-indirect] [--top 10] [--why FUNC] [--sites FUNC]
              [--cut FUNC | --cut CALLER:CALLEE | --cut "A > B > CALLER:CALLEE"]
-             [--recursion-depth FUNC=N]
+             [--recursion-depth FUNC=N] [--recursion-path "A > B > ... > A=N"]
 
 indirect.txt:
     # Comments start with '#'. Everything after '#' is stripped.
 
-    # 1) Resolve indirect calls: add edges caller -> each named callee.
     handlePacket: cs_chat cs_useItemOn cs_playerAction
 
-    # 2) Global function cut: FUNC is never executed in this task.
     cut: some_unused_function
-
-    # 3) Direct edge cut: CALLER never calls CALLEE, anywhere.
     cut: lwip_send: lwip_sendto
-
-    # 4) Context-sensitive edge cut: only when the call chain ends with
-    #    A > B > CALLER (suffix match) is CALLER -> CALLEE removed.
-    #    '*' matches exactly one function name; use it to skip levels whose
-    #    identity you don't care about (e.g. get_socket/tryget_socket between
-    #    lwip_send and done_socket in the ESP-LWIP disassembly).
     cut: send_all > lwip_send > * > * > done_socket: netconn_delete
 
-    # 5) Bounded recursion: FUNC may appear at most N times in the stack.
-    #    Values from the source (netconn_drain recurses at most once).
+    # Recursion caps.  A cap on ANY function on a cycle bounds the whole
+    # cycle: the detector lets the recursion continue and the cap fires
+    # on the next entry to the capped function.  For a cycle where no
+    # member has a cap, the detector reports it as unbounded.
     recursion-depth: netconn_drain=2
+    recursion-depth: netconn_free=2
+    recursion-depth: disconnectClient=16
+    recursion-depth: handlePlayerDisconnect=16
+
+    recursion-path: sc_systemChat > writeVarInt > writeByte > send_all > disconnectClient > handlePlayerDisconnect > sc_systemChat=16
 """
 import argparse, os, re, shutil, subprocess, sys
 from collections import deque
@@ -135,9 +132,12 @@ ap.add_argument("--why", action="append", default=[], help="print call chain fro
 ap.add_argument("--sites", action="append", default=[], help="show the instructions around each unresolved indirect call of this function")
 ap.add_argument("--cut", action="append", default=[],
                 help="FUNC (global function cut), CALLER:CALLEE (global edge cut), "
-                     "or 'A > B > CALLER:CALLEE' (context-sensitive edge cut, suffix match, '*' wildcard supported)")
+                     "or 'A > B > CALLER:CALLEE' (context-sensitive edge cut, suffix match, '*' wildcard)")
 ap.add_argument("--recursion-depth", action="append", default=[],
                 help="FUNC=N: allow FUNC at most N times in the stack (repeatable)")
+ap.add_argument("--recursion-path", action="append", default=[],
+                help="'A > B > ... > A=N': allow the pattern to appear at most N times "
+                     "(N complete cycles; repeatable)")
 ap.add_argument("--top", type=int, default=0)
 a = ap.parse_args()
 
@@ -161,10 +161,11 @@ by_name = defaultdict(list)
 for f in fns.values(): by_name[f.name].append(f)
 
 # ---- cuts and recursion caps ---------------------------------------------
-cut = set()                  # global function names: never executed
-edge_cuts = set()            # (caller_name, callee_name): never taken, anywhere
-context_cuts = []            # (path_tuple, callee_name): never taken iff suffix matches
-recursion_depth_caps = {}    # func_name -> max occurrences in the stack
+cut = set()
+edge_cuts = set()
+context_cuts = []
+recursion_depth_caps = {}
+recursion_paths = []
 
 def _add_cut(spec):
     spec = spec.strip()
@@ -201,10 +202,28 @@ def _add_recursion_depth(spec):
         except ValueError:
             print(f"warning: --recursion-depth FUNC=N, bad N: '{tok}'", file=sys.stderr)
 
+def _add_recursion_path(spec):
+    if "=" not in spec:
+        print(f"warning: --recursion-path needs 'PATH=N', got '{spec}'", file=sys.stderr)
+        return
+    path_str, n_str = spec.rsplit("=", 1)
+    try:
+        n = int(n_str)
+    except ValueError:
+        print(f"warning: --recursion-path bad N in '{spec}'", file=sys.stderr)
+        return
+    path = tuple(p.strip() for p in path_str.split(">") if p.strip())
+    if len(path) < 2:
+        print(f"warning: --recursion-path too short (need at least two names): '{spec}'", file=sys.stderr)
+        return
+    recursion_paths.append((path, n))
+
 for c in a.cut:
     _add_cut(c)
 for r in a.recursion_depth:
     _add_recursion_depth(r)
+for r in a.recursion_path:
+    _add_recursion_path(r)
 
 extra = {}
 if a.indirect:
@@ -221,6 +240,10 @@ if a.indirect:
             body = ln[len("recursion-depth"):].strip()
             if body.startswith(":"): body = body[1:].strip()
             _add_recursion_depth(body)
+        elif low.startswith("recursion-path:") or low.startswith("recursion-path "):
+            body = ln[len("recursion-path"):].strip()
+            if body.startswith(":"): body = body[1:].strip()
+            _add_recursion_path(body)
         elif ":" in ln:
             k, v = ln.split(":", 1)
             extra[k.strip()] = v.split()
@@ -259,14 +282,20 @@ for name in recursion_depth_caps:
     if name not in _all_names:
         print(f"warning: --recursion-depth FUNC '{name}' has no symbol in the ELF", file=sys.stderr)
 
+for path, _ in recursion_paths:
+    for name in path:
+        if name not in _all_names:
+            print(f"warning: --recursion-path element '{name}' has no symbol in the ELF", file=sys.stderr)
+
 # ---- context cut progress tracking ---------------------------------------
 fired_context_cuts = set()
+path_cap_seen = set()
+path_cap_hit = set()
 
 def _seg_match(pattern, f_name):
     return pattern == "*" or pattern == f_name
 
 def update_progress(progress, f_name):
-    """For each context cut, how many leading path elements match the stack tail."""
     if not context_cuts:
         return ()
     new = []
@@ -289,8 +318,39 @@ def context_cut_active(progress, callee_name):
             return True
     return False
 
+def _increment_path_counts(path_counts, stack, f_name):
+    if not recursion_paths:
+        return ()
+    names_full = [fns[x].name for x in stack] + [f_name]
+    new = list(path_counts)
+    for i, (path, _) in enumerate(recursion_paths):
+        m = len(path)
+        if len(names_full) >= m and tuple(names_full[-m:]) == path:
+            new[i] += 1
+            path_cap_seen.add(i)
+    return tuple(new)
+
+def _capped_counts(stack):
+    if not recursion_depth_caps:
+        return ()
+    counts = {name: 0 for name in recursion_depth_caps}
+    for x in stack:
+        name = fns[x].name
+        if name in counts:
+            counts[name] += 1
+    return tuple(sorted(counts.items()))
+
+# ---- cycle bounding: ANY capped cycle member bounds the cycle -----------
+def cycle_has_any_cap(cycle_addrs):
+    """True iff at least one function on the cycle has a recursion-depth cap.
+    The exact count/cap state is enforced by the cap check at the top of the
+    next entry to that function; we do not need to inspect it here."""
+    for addr in cycle_addrs:
+        if recursion_depth_caps.get(fns[addr].name) is not None:
+            return True
+    return False
+
 def succ(f, stack, progress):
-    """(callee Fns, unresolved names). progress=None -> ignore context cuts (reachability)."""
     out, unres = [], set()
     check_ctx = progress is not None
     for ta, tn in f.calls:
@@ -319,7 +379,6 @@ def roots():
     return r
 
 def reach(starts):
-    """BFS ignoring context cuts and recursion caps (answers 'reachable at all?')."""
     pred, todo = {}, []
     for f in starts:
         pred[f.addr] = None; todo.append(f)
@@ -350,8 +409,8 @@ if a.list_indirect:
                                     f"probably jump-table data read as code, check with --sites]")
             print(f"  {f.name}  ({f.indirect} site(s), {f.src}){tag}")
     print(f"({len(pred)} functions reachable from the root(s))")
-    if context_cuts or recursion_depth_caps:
-        print("(note: context cuts and recursion caps are ignored in reachability analysis)")
+    if context_cuts or recursion_depth_caps or recursion_paths:
+        print("(note: context cuts, recursion caps, and recursion paths are ignored in reachability analysis)")
     sys.exit()
 
 if a.why:
@@ -397,39 +456,54 @@ if a.why:
                 print(f"  -- blocked by function cut: {c}")
     sys.exit()
 
-# ---- worst-case depth with caps + context cuts + memoized progress ------
+# ---- worst-case depth ----------------------------------------------------
 memo = {}
 cycle_seen = set()
 cycles = []
 
-def depth(f, stack=(), progress=()):
+def depth(f, stack=(), progress=(), path_counts=None):
+    if path_counts is None:
+        path_counts = (0,) * len(recursion_paths)
+
+    # Path-cap exhaustion: stop at the top of the recursive call.
+    for i, (_, cap) in enumerate(recursion_paths):
+        if path_counts[i] >= cap:
+            path_cap_hit.add(i)
+            return (0, [], set(), set(), set())
+
     cap = recursion_depth_caps.get(f.name)
 
-    # unbounded cycle (no cap declared): stop and report once
+    # Cycle detection: only when this function itself has no cap.  If ANY
+    # function on the cycle has a recursion-depth cap, the cycle is
+    # bounded: fall through, keep exploring, and let the cap check at the
+    # capped function's next entry return 0.  This is what makes
+    # send_all -> disconnectClient -> ... -> send_all stop after the cap
+    # on disconnectClient/handlePlayerDisconnect fires, WITHOUT losing the
+    # non-cyclic tail (e.g. send_all -> lwip_send) on the final iteration.
     if cap is None and f.addr in stack:
         idx = stack.index(f.addr)
-        names = [fns[x].name for x in stack[idx:]] + [f.name]
-        canonical = tuple(sorted(names))
-        if canonical not in cycle_seen:
-            cycle_seen.add(canonical)
-            cycles.append(names)
-        return (0, [], set(), set(), set())
+        cycle_addrs = list(stack[idx:]) + [f.addr]
+        if not cycle_has_any_cap(cycle_addrs):
+            names = [fns[x].name for x in cycle_addrs]
+            canonical = tuple(sorted(set(names)))
+            if canonical not in cycle_seen:
+                cycle_seen.add(canonical)
+                cycles.append(names)
+            return (0, [], set(), set(), set())
+        # else: bounded cycle, continue exploring
 
-    # bounded recursion: allow up to `cap` occurrences
-    count = 0
     if cap is not None:
         count = sum(1 for x in stack if x == f.addr)
         if count >= cap:
-            key = (f.addr, progress, count)
-            if key not in memo:
-                memo[key] = (0, [], set(), set(), set())
-            return memo[key]
+            return (0, [], set(), set(), set())
 
-    key = (f.addr, progress, count)
+    key = (f.addr, progress, path_counts, _capped_counts(stack))
     if key in memo:
         return memo[key]
 
     new_progress = update_progress(progress, f.name)
+    new_path_counts = _increment_path_counts(path_counts, stack, f.name)
+
     own = f.frame or 0
     best = (0, [], set(), set(), set())
     apx = {f.name} if f.approx else set()
@@ -438,7 +512,7 @@ def depth(f, stack=(), progress=()):
     ind = {f.name} if (f.indirect and f.name not in extra) else set()
 
     for c in targets:
-        r = depth(c, stack + (f.addr,), new_progress)
+        r = depth(c, stack + (f.addr,), new_progress, new_path_counts)
         if r[0] > best[0] or not best[1]:
             best = r
 
@@ -450,7 +524,8 @@ for r in roots():
     total, path, unres, apx, ind = depth(r)
     print(f"\n{r.name}: worst case {total} bytes (+ overhead {a.overhead} = {total + a.overhead}) "
           f"over {len(path)} frames"
-          + ("   [context-sensitive cuts applied]" if context_cuts else ""))
+          + ("   [context-sensitive cuts applied]" if context_cuts else "")
+          + ("   [recursion bounded by depth caps]" if recursion_depth_caps else ""))
     for f in path:
         print(f"  {f.frame or 0:5d}  {f.name}   "
               f"[{f.src}{', approx' if f.approx else ''}{', no frame info' if f.frame is None else ''}]")
@@ -474,6 +549,16 @@ if recursion_depth_caps:
     print("\nrecursion depth caps (max times a function may appear in the stack):")
     for name, c in sorted(recursion_depth_caps.items()):
         print(f"  {name}: {c}")
+if recursion_paths:
+    print("\nrecursion path caps (max times the pattern may match in the stack):")
+    for i, (path, c) in enumerate(recursion_paths):
+        if i not in path_cap_seen:
+            marker = "   [WARNING: pattern never matched — check the names, or the cycle may be bounded by a depth cap first]"
+        elif i not in path_cap_hit:
+            marker = "   [note: pattern matched but the cycle was stopped by a recursion-depth cap first]"
+        else:
+            marker = ""
+        print(f"  {' > '.join(path)}: {c}{marker}")
 
 if a.top:
     print(f"\ndeepest {a.top} functions:")
@@ -481,9 +566,9 @@ if a.top:
         print(f"  {depth(f)[0]:6d}  {f.name}")
 
 if cycles:
-    print(f"\nWARNING: {len(cycles)} recursive cycle(s) reachable and not bounded by --recursion-depth. "
-          f"The bound is a LOWER BOUND until they are capped or cut. Examples:")
+    print(f"\nWARNING: {len(cycles)} recursive cycle(s) reachable with NO recursion-depth cap on any "
+          f"member. The bound is a LOWER BOUND until they are capped. Examples:")
     for c in cycles[:5]:
         print("   " + " -> ".join(c))
     if len(cycles) > 5:
-        print(f"   ... and {len(cycles) - 5} more (see --recursion-depth)")
+        print(f"   ... and {len(cycles) - 5} more (add a --recursion-depth cap on one function of each)")

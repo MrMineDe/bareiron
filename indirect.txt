@@ -12,3 +12,19 @@ cut: send_all > lwip_send > get_socket > tryget_socket > done_socket: netconn_de
 # Bounded recursion: FUNC may appeart at most N times in the stack. Values from the source (netconn_drain recurses at most once)
 recursion-depth: netconn_drain=2
 recursion-depth: netconn_free=2
+
+# recursion is logically only possible once. Documented more thorough in the function.
+recursion-depth: clientSlotToServerSlot=2
+recursion-depth: serverSlotToClientSlot=2
+
+# sadly these loops are real when players disconnect -> tell every other player about the leave -> the next player times out exactly at that send -> ... 
+# This means that it corresponds directly with MAX_PLAYERS which is 16 right now
+#   sc_systemChat -> writeVarInt -> writeByte -> send_all -> disconnectClient -> handlePlayerDisconnect -> sc_systemChat
+#   writeVarInt -> writeByte -> send_all -> disconnectClient -> handlePlayerDisconnect -> sc_removeEntity -> writeVarInt
+#   writeByte -> send_all -> disconnectClient -> handlePlayerDisconnect -> sc_removeEntity -> writeByte
+
+recursion-depth: disconnectClient=16
+recursion-depth: handlePlayerDisconnect=16
+recursion-path: sc_systemChat > writeVarInt > writeByte > send_all > disconnectClient > handlePlayerDisconnect > sc_systemChat=16
+recursion-path: writeVarInt > writeByte > send_all > disconnectClient > handlePlayerDisconnect > sc_removeEntity > writeVarInt=16
+recursion-path: writeByte > send_all > disconnectClient > handlePlayerDisconnect > sc_removeEntity > writeByte=16

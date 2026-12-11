@@ -232,6 +232,7 @@ void disconnectClient(int *const client_fd, const int cause)
 	*client_fd = -1;
 }
 
+// TODO remove recursion. This is documented in indirect.txt as max recrusion=2. Document changes!!!
 uint8_t serverSlotToClientSlot(const int window_id, const uint8_t slot)
 {
 	if (window_id == 0) { // player inventory
@@ -250,18 +251,19 @@ uint8_t serverSlotToClientSlot(const int window_id, const uint8_t slot)
 
 		if (slot >= 41 && slot <= 49)
 			return slot - 40;
-		return serverSlotToClientSlot(0, slot - 1);
+		return serverSlotToClientSlot(0, slot - 1); // MAX recursion: 1
 
 	} else if (window_id == 14) { // furnace
 
 		if (slot >= 41 && slot <= 43)
 			return slot - 41;
-		return serverSlotToClientSlot(0, slot + 6);
+		return serverSlotToClientSlot(0, slot + 6); // MAX recursion: 1
 	}
 
 	return 255;
 }
 
+// TODO remove recursion. Currently in indirect.txt. Document changes in indirect.txt!!!
 uint8_t clientSlotToServerSlot(const int window_id, const uint8_t slot)
 {
 	if (window_id == 0) { // player inventory
@@ -293,7 +295,7 @@ uint8_t clientSlotToServerSlot(const int window_id, const uint8_t slot)
 			return 40 + slot;
 		// the rest of the slots are identical, just shifted by one
 		if (slot >= 10 && slot <= 45)
-			return clientSlotToServerSlot(0, slot - 1);
+			return clientSlotToServerSlot(0, slot - 1); // MAX recursion: 1
 
 	} else if (window_id == 14) { // furnace
 
@@ -303,7 +305,7 @@ uint8_t clientSlotToServerSlot(const int window_id, const uint8_t slot)
 			return 41 + slot;
 		// the rest of the slots are identical, just shifted by 6
 		if (slot >= 3 && slot <= 38)
-			return clientSlotToServerSlot(0, slot + 6);
+			return clientSlotToServerSlot(0, slot + 6); // MAX recursion: 1
 
 	}
 	else if (ALLOW_CHESTS && window_id == 2) { // chest
@@ -314,7 +316,7 @@ uint8_t clientSlotToServerSlot(const int window_id, const uint8_t slot)
 			return 41 + slot;
 		// the rest of the slots are identical, just shifted by 18
 		if (slot >= 27 && slot <= 62)
-			return clientSlotToServerSlot(0, slot - 18);
+			return clientSlotToServerSlot(0, slot - 18); // MAX recursion 1
 	}
 
 	return 255;
@@ -1084,6 +1086,7 @@ uint8_t handlePlayerEating(PlayerData *const player, const uint8_t just_check)
 	return true;
 }
 
+// TODO remove recursion!
 void handleFluidMovement(const short x, const uint8_t y, const short z, const uint8_t fluid, const uint8_t block)
 {
 	// Get fluid level (0-7)
@@ -1148,6 +1151,7 @@ void handleFluidMovement(const short x, const uint8_t y, const short z, const ui
 	}
 }
 
+// remove circular recursion with handleFluidMovement
 void checkFluidUpdate(const short x, const uint8_t y, const short z, const uint8_t block)
 {
 	uint8_t fluid;
