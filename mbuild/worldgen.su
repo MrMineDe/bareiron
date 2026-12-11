@@ -1,0 +1,11 @@
+main/worldgen.c:152:19:getTerrainAtFromCache.isra	8	static
+main/worldgen.c:13:10:getChunkHash	16	static
+main/worldgen.c:23:9:getChunkBiome	8	static
+main/worldgen.c:50:9:getCornerHeight	8	static
+main/worldgen.c:123:16:getHeightAtFromHash	96	static
+main/worldgen.c:97:9:interpolate	8	static
+main/worldgen.c:140:9:getHeightAt	48	static
+main/worldgen.c:335:14:getFeatureFromAnchor	64	static
+main/worldgen.c:371:12:getTerrainAt	144	dynamic,bounded
+main/worldgen.c:389:12:getBlockAt	64	static
+main/worldgen.c:415:9:buildChunkSection	160	dynamic,bounded

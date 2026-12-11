@@ -1,0 +1,321 @@
+graph: { title: "main/procedures.c"
+node: { title: "setClientState" label: "setClientState\nmain/procedures.c:22:6\n8 bytes (static)" }
+node: { title: "getClientState" label: "getClientState\nmain/procedures.c:41:19\n8 bytes (static)" }
+node: { title: "getClientIndex" label: "getClientIndex\nmain/procedures.c:51:5\n8 bytes (static)" }
+node: { title: "resetPlayerData" label: "resetPlayerData\nmain/procedures.c:62:6\n8 bytes (static)" }
+node: { title: "reservePlayerData" label: "reservePlayerData\nmain/procedures.c:84:5\n32 bytes (static)" }
+edge: { sourcename: "reservePlayerData" targetname: "resetPlayerData" label: "main/procedures.c:122:3" }
+node: { title: "getPlayerData" label: "getPlayerData\nmain/procedures.c:130:5\n8 bytes (static)" }
+node: { title: "getPlayerByName" label: "getPlayerByName\nmain/procedures.c:142:13\n24 bytes (static)" }
+node: { title: "handlePlayerDisconnect" label: "handlePlayerDisconnect\nmain/procedures.c:160:6\n48 bytes (static)" }
+node: { title: "strlen" label: "strlen\n/usr/include/string.h:439:15" shape : ellipse }
+edge: { sourcename: "handlePlayerDisconnect" targetname: "strlen" label: "main/procedures.c:169:35" }
+node: { title: "memcpy" label: "__builtin_memcpy\n<built-in>" shape : ellipse }
+edge: { sourcename: "handlePlayerDisconnect" targetname: "memcpy" }
+node: { title: "sc_systemChat" label: "sc_systemChat\ninclude/packets.h:63:5" shape : ellipse }
+edge: { sourcename: "handlePlayerDisconnect" targetname: "sc_systemChat" label: "main/procedures.c:179:4" }
+node: { title: "sc_removeEntity" label: "sc_removeEntity\ninclude/packets.h:65:5" shape : ellipse }
+edge: { sourcename: "handlePlayerDisconnect" targetname: "sc_removeEntity" label: "main/procedures.c:182:4" }
+node: { title: "handlePlayerJoin" label: "handlePlayerJoin\nmain/procedures.c:196:6\n256 bytes (dynamic,bounded)" }
+edge: { sourcename: "handlePlayerJoin" targetname: "strlen" label: "main/procedures.c:199:28" }
+edge: { sourcename: "handlePlayerJoin" targetname: "memcpy" }
+edge: { sourcename: "handlePlayerJoin" targetname: "sc_systemChat" label: "main/procedures.c:205:3" }
+node: { title: "sc_playerInfoUpdateAddPlayer" label: "sc_playerInfoUpdateAddPlayer\ninclude/packets.h:51:5" shape : ellipse }
+edge: { sourcename: "handlePlayerJoin" targetname: "sc_playerInfoUpdateAddPlayer" label: "main/procedures.c:206:3" }
+node: { title: "sc_spawnEntityPlayer" label: "sc_spawnEntityPlayer\ninclude/packets.h:54:5" shape : ellipse }
+edge: { sourcename: "handlePlayerJoin" targetname: "sc_spawnEntityPlayer" label: "main/procedures.c:208:4" }
+node: { title: "disconnectClient" label: "disconnectClient\nmain/procedures.c:217:6\n32 bytes (static)" }
+edge: { sourcename: "disconnectClient" targetname: "setClientState" label: "main/procedures.c:222:2" }
+edge: { sourcename: "disconnectClient" targetname: "handlePlayerDisconnect" label: "main/procedures.c:223:2" }
+node: { title: "close" label: "close\n/usr/include/unistd.h:358:12" shape : ellipse }
+edge: { sourcename: "disconnectClient" targetname: "close" label: "main/procedures.c:229:2" }
+node: { title: "__errno_location" label: "__errno_location\n/usr/include/errno.h:37:13" shape : ellipse }
+edge: { sourcename: "disconnectClient" targetname: "__errno_location" label: "main/procedures.c:230:80" }
+node: { title: "printf" label: "printf\n/usr/include/stdio.h:370:12" shape : ellipse }
+edge: { sourcename: "disconnectClient" targetname: "printf" label: "main/procedures.c:230:2" }
+node: { title: "serverSlotToClientSlot" label: "serverSlotToClientSlot\nmain/procedures.c:235:9\n8 bytes (static)" }
+node: { title: "clientSlotToServerSlot" label: "clientSlotToServerSlot\nmain/procedures.c:265:9\n8 bytes (static)" }
+node: { title: "spawnPlayer" label: "spawnPlayer\nmain/procedures.c:361:6\n96 bytes (static)" }
+node: { title: "getHeightAt" label: "getHeightAt\ninclude/worldgen.h:22:10" shape : ellipse }
+edge: { sourcename: "spawnPlayer" targetname: "getHeightAt" label: "main/procedures.c:369:15" }
+node: { title: "sc_synchronizePlayerPosition" label: "sc_synchronizePlayerPosition\ninclude/packets.h:36:5" shape : ellipse }
+edge: { sourcename: "spawnPlayer" targetname: "sc_synchronizePlayerPosition" label: "main/procedures.c:382:2" }
+edge: { sourcename: "spawnPlayer" targetname: "serverSlotToClientSlot" label: "main/procedures.c:396:45" }
+node: { title: "sc_setContainerSlot" label: "sc_setContainerSlot\ninclude/packets.h:45:5" shape : ellipse }
+edge: { sourcename: "spawnPlayer" targetname: "sc_setContainerSlot" label: "main/procedures.c:396:3" }
+node: { title: "sc_setHeldItem" label: "sc_setHeldItem\ninclude/packets.h:47:5" shape : ellipse }
+edge: { sourcename: "spawnPlayer" targetname: "sc_setHeldItem" label: "main/procedures.c:399:2" }
+node: { title: "sc_setHealth" label: "sc_setHealth\ninclude/packets.h:61:5" shape : ellipse }
+edge: { sourcename: "spawnPlayer" targetname: "sc_setHealth" label: "main/procedures.c:401:2" }
+node: { title: "sc_updateTime" label: "sc_updateTime\ninclude/packets.h:41:5" shape : ellipse }
+edge: { sourcename: "spawnPlayer" targetname: "sc_updateTime" label: "main/procedures.c:403:2" }
+node: { title: "sc_setDefaultSpawnPosition" label: "sc_setDefaultSpawnPosition\ninclude/packets.h:38:5" shape : ellipse }
+edge: { sourcename: "spawnPlayer" targetname: "sc_setDefaultSpawnPosition" label: "main/procedures.c:414:2" }
+node: { title: "sc_startWaitingForChunks" label: "sc_startWaitingForChunks\ninclude/packets.h:39:5" shape : ellipse }
+edge: { sourcename: "spawnPlayer" targetname: "sc_startWaitingForChunks" label: "main/procedures.c:415:2" }
+node: { title: "sc_setCenterChunk" label: "sc_setCenterChunk\ninclude/packets.h:42:5" shape : ellipse }
+edge: { sourcename: "spawnPlayer" targetname: "sc_setCenterChunk" label: "main/procedures.c:416:2" }
+node: { title: "sc_chunkDataAndUpdateLight" label: "sc_chunkDataAndUpdateLight\ninclude/packets.h:43:5" shape : ellipse }
+edge: { sourcename: "spawnPlayer" targetname: "sc_chunkDataAndUpdateLight" label: "main/procedures.c:421:2" }
+edge: { sourcename: "spawnPlayer" targetname: "sc_chunkDataAndUpdateLight" label: "main/procedures.c:426:4" }
+edge: { sourcename: "spawnPlayer" targetname: "sc_synchronizePlayerPosition" label: "main/procedures.c:430:2" }
+node: { title: "broadcastPlayerMetadata" label: "broadcastPlayerMetadata\nmain/procedures.c:437:6\n64 bytes (static)" }
+node: { title: "sc_setEntityMetadata" label: "sc_setEntityMetadata\ninclude/packets.h:55:5" shape : ellipse }
+edge: { sourcename: "broadcastPlayerMetadata" targetname: "sc_setEntityMetadata" label: "main/procedures.c:469:3" }
+node: { title: "__stack_chk_fail" label: "__stack_chk_fail\n<built-in>" shape : ellipse }
+edge: { sourcename: "broadcastPlayerMetadata" targetname: "__stack_chk_fail" }
+node: { title: "broadcastMobMetadata" label: "broadcastMobMetadata\nmain/procedures.c:475:6\n48 bytes (static)" }
+node: { title: "malloc" label: "malloc\n/usr/include/stdlib.h:676:14" shape : ellipse }
+edge: { sourcename: "broadcastMobMetadata" targetname: "malloc" label: "main/procedures.c:490:17" }
+edge: { sourcename: "broadcastMobMetadata" targetname: "sc_setEntityMetadata" label: "main/procedures.c:514:4" }
+edge: { sourcename: "broadcastMobMetadata" targetname: "sc_setEntityMetadata" label: "main/procedures.c:517:3" }
+node: { title: "free" label: "free\n/usr/include/stdlib.h:691:13" shape : ellipse }
+edge: { sourcename: "broadcastMobMetadata" targetname: "free" label: "main/procedures.c:520:2" }
+node: { title: "getBlockChange" label: "getBlockChange\nmain/procedures.c:523:12\n8 bytes (static)" }
+node: { title: "failBlockChange" label: "failBlockChange\nmain/procedures.c:538:6\n64 bytes (static)" }
+node: { title: "getBlockAt" label: "getBlockAt\ninclude/worldgen.h:24:12" shape : ellipse }
+edge: { sourcename: "failBlockChange" targetname: "getBlockAt" label: "main/procedures.c:541:25" }
+node: { title: "sc_blockUpdate" label: "sc_blockUpdate\ninclude/packets.h:48:5" shape : ellipse }
+edge: { sourcename: "failBlockChange" targetname: "sc_blockUpdate" label: "main/procedures.c:550:3" }
+edge: { sourcename: "failBlockChange" targetname: "sc_systemChat" label: "main/procedures.c:552:3" }
+node: { title: "makeBlockChange" label: "makeBlockChange\nmain/procedures.c:558:9\n96 bytes (static)" }
+edge: { sourcename: "makeBlockChange" targetname: "sc_blockUpdate" label: "main/procedures.c:566:3" }
+node: { title: "getChunkHash" label: "getChunkHash\ninclude/worldgen.h:20:10" shape : ellipse }
+edge: { sourcename: "makeBlockChange" targetname: "getChunkHash" label: "main/procedures.c:577:17" }
+node: { title: "getChunkBiome" label: "getChunkBiome\ninclude/worldgen.h:21:10" shape : ellipse }
+edge: { sourcename: "makeBlockChange" targetname: "getChunkBiome" label: "main/procedures.c:578:17" }
+node: { title: "getTerrainAt" label: "getTerrainAt\ninclude/worldgen.h:23:12" shape : ellipse }
+edge: { sourcename: "makeBlockChange" targetname: "getTerrainAt" label: "main/procedures.c:580:38" }
+edge: { sourcename: "makeBlockChange" targetname: "failBlockChange" label: "main/procedures.c:664:3" }
+edge: { sourcename: "makeBlockChange" targetname: "failBlockChange" label: "main/procedures.c:670:3" }
+node: { title: "getMiningResult" label: "getMiningResult\nmain/procedures.c:692:10\n16 bytes (static)" }
+node: { title: "fast_rand" label: "fast_rand\ninclude/tools.h:42:10" shape : ellipse }
+edge: { sourcename: "getMiningResult" targetname: "fast_rand" label: "main/procedures.c:698:22" }
+node: { title: "bumpToolDurability" label: "bumpToolDurability\nmain/procedures.c:754:6\n32 bytes (static)" }
+edge: { sourcename: "bumpToolDurability" targetname: "fast_rand" label: "main/procedures.c:760:15" }
+node: { title: "sc_entityEvent" label: "sc_entityEvent\ninclude/packets.h:64:5" shape : ellipse }
+edge: { sourcename: "bumpToolDurability" targetname: "sc_entityEvent" label: "main/procedures.c:782:3" }
+edge: { sourcename: "bumpToolDurability" targetname: "serverSlotToClientSlot" label: "main/procedures.c:783:45" }
+edge: { sourcename: "bumpToolDurability" targetname: "sc_setContainerSlot" label: "main/procedures.c:783:3" }
+node: { title: "isInstantlyMined" label: "isInstantlyMined\nmain/procedures.c:789:6\n8 bytes (static)" }
+node: { title: "isColumnBlock" label: "isColumnBlock\nmain/procedures.c:806:6\n8 bytes (static)" }
+node: { title: "isPassableBlock" label: "isPassableBlock\nmain/procedures.c:814:6\n8 bytes (static)" }
+node: { title: "isPassableSpawnBlock" label: "isPassableSpawnBlock\nmain/procedures.c:822:6\n8 bytes (static)" }
+node: { title: "isReplaceableBlock" label: "isReplaceableBlock\nmain/procedures.c:831:6\n8 bytes (static)" }
+node: { title: "getItemStackSize" label: "getItemStackSize\nmain/procedures.c:871:9\n8 bytes (static)" }
+node: { title: "main/procedures.c:givePlayerItem.part.0" label: "givePlayerItem.part.0\nmain/procedures.c:323:5\n16 bytes (static)" }
+edge: { sourcename: "main/procedures.c:givePlayerItem.part.0" targetname: "getItemStackSize" label: "main/procedures.c:329:29" }
+edge: { sourcename: "main/procedures.c:givePlayerItem.part.0" targetname: "serverSlotToClientSlot" label: "main/procedures.c:354:44" }
+edge: { sourcename: "main/procedures.c:givePlayerItem.part.0" targetname: "sc_setContainerSlot" label: "main/procedures.c:354:2" }
+node: { title: "givePlayerItem" label: "givePlayerItem\nmain/procedures.c:323:5\n8 bytes (static)" }
+edge: { sourcename: "givePlayerItem" targetname: "main/procedures.c:givePlayerItem.part.0" }
+node: { title: "getItemDefensePoints" label: "getItemDefensePoints\nmain/procedures.c:902:9\n8 bytes (static)" }
+node: { title: "getPlayerDefensePoints" label: "getPlayerDefensePoints\nmain/procedures.c:949:9\n8 bytes (static)" }
+node: { title: "getArmorItemSlot" label: "getArmorItemSlot\nmain/procedures.c:964:9\n8 bytes (static)" }
+node: { title: "handlePlayerEating" label: "handlePlayerEating\nmain/procedures.c:1001:9\n32 bytes (static)" }
+edge: { sourcename: "handlePlayerEating" targetname: "sc_entityEvent" label: "main/procedures.c:1079:2" }
+edge: { sourcename: "handlePlayerEating" targetname: "sc_setHealth" label: "main/procedures.c:1080:2" }
+edge: { sourcename: "handlePlayerEating" targetname: "serverSlotToClientSlot" label: "main/procedures.c:1081:44" }
+edge: { sourcename: "handlePlayerEating" targetname: "sc_setContainerSlot" label: "main/procedures.c:1081:2" }
+node: { title: "handleFluidMovement" label: "handleFluidMovement\nmain/procedures.c:1087:6\n128 bytes (static)" }
+edge: { sourcename: "handleFluidMovement" targetname: "getBlockAt" label: "main/procedures.c:1095:32" }
+edge: { sourcename: "handleFluidMovement" targetname: "getBlockAt" label: "main/procedures.c:1095:57" }
+edge: { sourcename: "handleFluidMovement" targetname: "getBlockAt" label: "main/procedures.c:1096:5" }
+edge: { sourcename: "handleFluidMovement" targetname: "getBlockAt" label: "main/procedures.c:1096:30" }
+edge: { sourcename: "handleFluidMovement" targetname: "makeBlockChange" label: "main/procedures.c:1110:4" }
+edge: { sourcename: "handleFluidMovement" targetname: "handleFluidMovement" label: "main/procedures.c:1161:2" }
+edge: { sourcename: "handleFluidMovement" targetname: "handleFluidMovement" label: "main/procedures.c:1161:2" }
+edge: { sourcename: "handleFluidMovement" targetname: "handleFluidMovement" label: "main/procedures.c:1161:2" }
+edge: { sourcename: "handleFluidMovement" targetname: "getBlockAt" label: "main/procedures.c:1120:30" }
+edge: { sourcename: "handleFluidMovement" targetname: "makeBlockChange" label: "main/procedures.c:1122:3" }
+edge: { sourcename: "handleFluidMovement" targetname: "makeBlockChange" label: "main/procedures.c:1134:3" }
+edge: { sourcename: "handleFluidMovement" targetname: "handleFluidMovement" label: "main/procedures.c:1135:3" }
+edge: { sourcename: "handleFluidMovement" targetname: "makeBlockChange" label: "main/procedures.c:1138:3" }
+edge: { sourcename: "handleFluidMovement" targetname: "handleFluidMovement" label: "main/procedures.c:1139:3" }
+edge: { sourcename: "handleFluidMovement" targetname: "makeBlockChange" label: "main/procedures.c:1142:3" }
+edge: { sourcename: "handleFluidMovement" targetname: "handleFluidMovement" label: "main/procedures.c:1143:3" }
+edge: { sourcename: "handleFluidMovement" targetname: "makeBlockChange" label: "main/procedures.c:1146:3" }
+edge: { sourcename: "handleFluidMovement" targetname: "getBlockAt" label: "main/procedures.c:1120:30" }
+edge: { sourcename: "handleFluidMovement" targetname: "__stack_chk_fail" }
+node: { title: "checkFluidUpdate" label: "checkFluidUpdate\nmain/procedures.c:1151:6\n8 bytes (static)" }
+edge: { sourcename: "checkFluidUpdate" targetname: "handleFluidMovement" label: "main/procedures.c:1161:2" }
+node: { title: "playPickupAnimation" label: "playPickupAnimation\nmain/procedures.c:1165:6\n32 bytes (static)" }
+node: { title: "sc_spawnEntity" label: "sc_spawnEntity\ninclude/packets.h:52:5" shape : ellipse }
+edge: { sourcename: "playPickupAnimation" targetname: "sc_spawnEntity" label: "main/procedures.c:1170:2" }
+node: { title: "sizeVarInt" label: "sizeVarInt\ninclude/varnum.h:11:5" shape : ellipse }
+edge: { sourcename: "playPickupAnimation" targetname: "sizeVarInt" label: "main/procedures.c:1175:38" }
+node: { title: "writeVarInt" label: "writeVarInt\ninclude/varnum.h:12:6" shape : ellipse }
+edge: { sourcename: "playPickupAnimation" targetname: "writeVarInt" label: "main/procedures.c:1175:2" }
+node: { title: "writeByte" label: "writeByte\ninclude/tools.h:22:9" shape : ellipse }
+edge: { sourcename: "playPickupAnimation" targetname: "writeByte" label: "main/procedures.c:1176:2" }
+edge: { sourcename: "playPickupAnimation" targetname: "writeVarInt" label: "main/procedures.c:1177:2" }
+edge: { sourcename: "playPickupAnimation" targetname: "writeByte" label: "main/procedures.c:1180:2" }
+edge: { sourcename: "playPickupAnimation" targetname: "writeByte" label: "main/procedures.c:1181:2" }
+edge: { sourcename: "playPickupAnimation" targetname: "writeByte" label: "main/procedures.c:1183:2" }
+edge: { sourcename: "playPickupAnimation" targetname: "writeVarInt" label: "main/procedures.c:1184:2" }
+edge: { sourcename: "playPickupAnimation" targetname: "writeByte" label: "main/procedures.c:1185:2" }
+edge: { sourcename: "playPickupAnimation" targetname: "writeByte" label: "main/procedures.c:1186:2" }
+edge: { sourcename: "playPickupAnimation" targetname: "writeByte" label: "main/procedures.c:1188:2" }
+node: { title: "sc_pickupItem" label: "sc_pickupItem\ninclude/packets.h:66:5" shape : ellipse }
+edge: { sourcename: "playPickupAnimation" targetname: "sc_pickupItem" label: "main/procedures.c:1191:2" }
+edge: { sourcename: "playPickupAnimation" targetname: "sc_removeEntity" label: "main/procedures.c:1194:2" }
+node: { title: "handlePlayerAction" label: "handlePlayerAction\nmain/procedures.c:1198:6\n80 bytes (static)" }
+edge: { sourcename: "handlePlayerAction" targetname: "serverSlotToClientSlot" label: "main/procedures.c:1202:45" }
+edge: { sourcename: "handlePlayerAction" targetname: "sc_setContainerSlot" label: "main/procedures.c:1202:3" }
+edge: { sourcename: "handlePlayerAction" targetname: "makeBlockChange" label: "main/procedures.c:1222:3" }
+edge: { sourcename: "handlePlayerAction" targetname: "getBlockAt" label: "main/procedures.c:1226:24" }
+edge: { sourcename: "handlePlayerAction" targetname: "makeBlockChange" label: "main/procedures.c:1233:6" }
+edge: { sourcename: "handlePlayerAction" targetname: "getMiningResult" label: "main/procedures.c:1237:27" }
+edge: { sourcename: "handlePlayerAction" targetname: "bumpToolDurability" label: "main/procedures.c:1238:2" }
+edge: { sourcename: "handlePlayerAction" targetname: "playPickupAnimation" label: "main/procedures.c:1242:4" }
+edge: { sourcename: "handlePlayerAction" targetname: "main/procedures.c:givePlayerItem.part.0" }
+edge: { sourcename: "handlePlayerAction" targetname: "getBlockAt" label: "main/procedures.c:1247:24" }
+edge: { sourcename: "handlePlayerAction" targetname: "handleFluidMovement" label: "main/procedures.c:1161:2" }
+edge: { sourcename: "handlePlayerAction" targetname: "getBlockAt" label: "main/procedures.c:1250:33" }
+edge: { sourcename: "handlePlayerAction" targetname: "handleFluidMovement" label: "main/procedures.c:1161:2" }
+edge: { sourcename: "handlePlayerAction" targetname: "getBlockAt" label: "main/procedures.c:1251:33" }
+edge: { sourcename: "handlePlayerAction" targetname: "handleFluidMovement" label: "main/procedures.c:1161:2" }
+edge: { sourcename: "handlePlayerAction" targetname: "getBlockAt" label: "main/procedures.c:1252:33" }
+edge: { sourcename: "handlePlayerAction" targetname: "handleFluidMovement" label: "main/procedures.c:1161:2" }
+edge: { sourcename: "handlePlayerAction" targetname: "getBlockAt" label: "main/procedures.c:1253:33" }
+edge: { sourcename: "handlePlayerAction" targetname: "handleFluidMovement" label: "main/procedures.c:1161:2" }
+edge: { sourcename: "handlePlayerAction" targetname: "makeBlockChange" label: "main/procedures.c:1261:3" }
+edge: { sourcename: "handlePlayerAction" targetname: "getMiningResult" label: "main/procedures.c:1263:25" }
+edge: { sourcename: "handlePlayerAction" targetname: "main/procedures.c:givePlayerItem.part.0" }
+edge: { sourcename: "handlePlayerAction" targetname: "getBlockAt" label: "main/procedures.c:1268:17" }
+edge: { sourcename: "handlePlayerAction" targetname: "isColumnBlock" label: "main/procedures.c:1259:9" }
+node: { title: "handlePlayerUseItem" label: "handlePlayerUseItem\nmain/procedures.c:1272:6\n80 bytes (static)" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "getBlockAt" label: "main/procedures.c:1275:43" }
+node: { title: "sc_openScreen" label: "sc_openScreen\ninclude/packets.h:49:5" shape : ellipse }
+edge: { sourcename: "handlePlayerUseItem" targetname: "sc_openScreen" label: "main/procedures.c:1283:4" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "sc_openScreen" label: "main/procedures.c:1286:4" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "serverSlotToClientSlot" label: "main/procedures.c:1299:11" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "sc_setContainerSlot" label: "main/procedures.c:1298:5" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "fast_rand" label: "main/procedures.c:1302:9" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "main/procedures.c:givePlayerItem.part.0" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "sc_openScreen" label: "main/procedures.c:1331:4" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "sc_setContainerSlot" label: "main/procedures.c:1340:5" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "getBlockAt" label: "main/procedures.c:1353:32" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "serverSlotToClientSlot" label: "main/procedures.c:1360:10" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "sc_setContainerSlot" label: "main/procedures.c:1359:4" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "fast_rand" label: "main/procedures.c:1366:10" }
+node: { title: "placeTreeStructure" label: "placeTreeStructure\ninclude/structures.h:4:6" shape : ellipse }
+edge: { sourcename: "handlePlayerUseItem" targetname: "placeTreeStructure" label: "main/procedures.c:1367:6" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "handlePlayerEating" label: "main/procedures.c:1370:13" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "serverSlotToClientSlot" label: "main/procedures.c:1387:46" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "sc_setContainerSlot" label: "main/procedures.c:1387:3" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "serverSlotToClientSlot" label: "main/procedures.c:1390:9" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "sc_setContainerSlot" label: "main/procedures.c:1389:3" }
+node: { title: "I_to_B" label: "I_to_B\ninclude/registries.h:2015:12" shape : ellipse }
+edge: { sourcename: "handlePlayerUseItem" targetname: "I_to_B" label: "main/procedures.c:1399:24" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "printf" label: "main/procedures.c:1400:2" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "getBlockAt" label: "main/procedures.c:1431:25" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "isColumnBlock" label: "main/procedures.c:1432:8" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "getBlockAt" label: "main/procedures.c:1432:32" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "makeBlockChange" label: "main/procedures.c:1434:7" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "getBlockAt" label: "main/procedures.c:1443:34" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "handleFluidMovement" label: "main/procedures.c:1161:2" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "getBlockAt" label: "main/procedures.c:1444:34" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "handleFluidMovement" label: "main/procedures.c:1161:2" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "getBlockAt" label: "main/procedures.c:1445:34" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "handleFluidMovement" label: "main/procedures.c:1161:2" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "getBlockAt" label: "main/procedures.c:1446:34" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "handleFluidMovement" label: "main/procedures.c:1161:2" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "getBlockAt" label: "main/procedures.c:1447:34" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "handleFluidMovement" label: "main/procedures.c:1161:2" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "serverSlotToClientSlot" label: "main/procedures.c:1452:44" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "sc_setContainerSlot" label: "main/procedures.c:1452:2" }
+edge: { sourcename: "handlePlayerUseItem" targetname: "getBlockAt" label: "main/procedures.c:1353:32" }
+node: { title: "spawnMob" label: "spawnMob\nmain/procedures.c:1456:6\n112 bytes (static)" }
+edge: { sourcename: "spawnMob" targetname: "fast_rand" label: "main/procedures.c:1472:22" }
+edge: { sourcename: "spawnMob" targetname: "sc_spawnEntity" label: "main/procedures.c:1480:4" }
+edge: { sourcename: "spawnMob" targetname: "__stack_chk_fail" }
+node: { title: "interactEntity" label: "interactEntity\nmain/procedures.c:1497:6\n48 bytes (static)" }
+edge: { sourcename: "interactEntity" targetname: "bumpToolDurability" label: "main/procedures.c:1518:3" }
+edge: { sourcename: "interactEntity" targetname: "playPickupAnimation" label: "main/procedures.c:1521:4" }
+edge: { sourcename: "interactEntity" targetname: "fast_rand" label: "main/procedures.c:1523:35" }
+edge: { sourcename: "interactEntity" targetname: "main/procedures.c:givePlayerItem.part.0" }
+node: { title: "sc_entityAnimation" label: "sc_entityAnimation\ninclude/packets.h:56:5" shape : ellipse }
+edge: { sourcename: "interactEntity" targetname: "sc_entityAnimation" label: "main/procedures.c:1535:4" }
+edge: { sourcename: "interactEntity" targetname: "broadcastMobMetadata" label: "main/procedures.c:1538:3" }
+node: { title: "hurtEntity" label: "hurtEntity\nmain/procedures.c:1696:6\n80 bytes (static)" }
+edge: { sourcename: "hurtEntity" targetname: "getPlayerDefensePoints" label: "main/procedures.c:1740:27" }
+edge: { sourcename: "hurtEntity" targetname: "strlen" label: "main/procedures.c:1753:36" }
+edge: { sourcename: "hurtEntity" targetname: "memcpy" }
+node: { title: "strcpy" label: "strcpy\n/usr/include/string.h:156:14" shape : ellipse }
+edge: { sourcename: "hurtEntity" targetname: "strcpy" label: "main/procedures.c:1782:5" }
+edge: { sourcename: "hurtEntity" targetname: "strlen" label: "main/procedures.c:1783:40" }
+edge: { sourcename: "hurtEntity" targetname: "sc_setHealth" label: "main/procedures.c:1799:3" }
+edge: { sourcename: "hurtEntity" targetname: "main/procedures.c:givePlayerItem.part.0" }
+edge: { sourcename: "hurtEntity" targetname: "fast_rand" label: "main/procedures.c:1833:42" }
+edge: { sourcename: "hurtEntity" targetname: "main/procedures.c:givePlayerItem.part.0" }
+edge: { sourcename: "hurtEntity" targetname: "fast_rand" label: "main/procedures.c:1836:46" }
+edge: { sourcename: "hurtEntity" targetname: "main/procedures.c:givePlayerItem.part.0" }
+edge: { sourcename: "hurtEntity" targetname: "fast_rand" label: "main/procedures.c:1839:44" }
+edge: { sourcename: "hurtEntity" targetname: "main/procedures.c:givePlayerItem.part.0" }
+edge: { sourcename: "hurtEntity" targetname: "fast_rand" label: "main/procedures.c:1842:46" }
+edge: { sourcename: "hurtEntity" targetname: "main/procedures.c:givePlayerItem.part.0" }
+node: { title: "sc_damageEvent" label: "sc_damageEvent\ninclude/packets.h:60:5" shape : ellipse }
+edge: { sourcename: "hurtEntity" targetname: "sc_damageEvent" label: "main/procedures.c:1858:3" }
+edge: { sourcename: "hurtEntity" targetname: "sc_entityEvent" label: "main/procedures.c:1862:3" }
+edge: { sourcename: "hurtEntity" targetname: "strlen" label: "main/procedures.c:1865:50" }
+edge: { sourcename: "hurtEntity" targetname: "sc_systemChat" label: "main/procedures.c:1865:4" }
+node: { title: "handleServerTick" label: "handleServerTick\nmain/procedures.c:1872:6\n112 bytes (static)" }
+edge: { sourcename: "handleServerTick" targetname: "handlePlayerJoin" label: "main/procedures.c:1888:5" }
+edge: { sourcename: "handleServerTick" targetname: "handlePlayerEating" label: "main/procedures.c:1903:5" }
+node: { title: "sc_keepAlive" label: "sc_keepAlive\ninclude/packets.h:44:5" shape : ellipse }
+edge: { sourcename: "handleServerTick" targetname: "sc_keepAlive" label: "main/procedures.c:1917:3" }
+edge: { sourcename: "handleServerTick" targetname: "sc_updateTime" label: "main/procedures.c:1918:3" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:1920:25" }
+edge: { sourcename: "handleServerTick" targetname: "hurtEntity" label: "main/procedures.c:1922:4" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:1926:7" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:1927:7" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:1928:7" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:1929:7" }
+edge: { sourcename: "handleServerTick" targetname: "hurtEntity" label: "main/procedures.c:1930:4" }
+edge: { sourcename: "handleServerTick" targetname: "sc_setHealth" label: "main/procedures.c:1943:3" }
+edge: { sourcename: "handleServerTick" targetname: "sc_entityEvent" label: "main/procedures.c:1976:5" }
+edge: { sourcename: "handleServerTick" targetname: "sc_removeEntity" label: "main/procedures.c:1978:5" }
+edge: { sourcename: "handleServerTick" targetname: "fast_rand" label: "main/procedures.c:1997:22" }
+edge: { sourcename: "handleServerTick" targetname: "fast_rand" label: "main/procedures.c:1997:22" }
+edge: { sourcename: "handleServerTick" targetname: "fast_rand" label: "main/procedures.c:1997:22" }
+edge: { sourcename: "handleServerTick" targetname: "hurtEntity" label: "main/procedures.c:1994:4" }
+edge: { sourcename: "handleServerTick" targetname: "fast_rand" label: "main/procedures.c:1997:22" }
+edge: { sourcename: "handleServerTick" targetname: "fast_rand" label: "main/procedures.c:1997:22" }
+edge: { sourcename: "handleServerTick" targetname: "hurtEntity" label: "main/procedures.c:2072:5" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:2110:19" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:2112:25" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:2115:43" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:2116:30" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:2117:23" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:2119:16" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:2120:18" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:2123:43" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:2124:30" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:2125:23" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:2127:16" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:2128:18" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:2134:26" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:2143:12" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:2150:28" }
+edge: { sourcename: "handleServerTick" targetname: "hurtEntity" label: "main/procedures.c:2176:4" }
+node: { title: "sc_teleportEntity" label: "sc_teleportEntity\ninclude/packets.h:57:5" shape : ellipse }
+edge: { sourcename: "handleServerTick" targetname: "sc_teleportEntity" label: "main/procedures.c:2190:4" }
+node: { title: "sc_setHeadRotation" label: "sc_setHeadRotation\ninclude/packets.h:58:5" shape : ellipse }
+edge: { sourcename: "handleServerTick" targetname: "sc_setHeadRotation" label: "main/procedures.c:2192:4" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:2110:19" }
+edge: { sourcename: "handleServerTick" targetname: "getBlockAt" label: "main/procedures.c:2112:25" }
+node: { title: "broadcastChestUpdate" label: "broadcastChestUpdate\nmain/procedures.c:2199:6\n64 bytes (static)" }
+edge: { sourcename: "broadcastChestUpdate" targetname: "sc_setContainerSlot" label: "main/procedures.c:2211:3" }
+node: { title: "writeEntityData" label: "writeEntityData\nmain/procedures.c:2218:9\n32 bytes (static)" }
+edge: { sourcename: "writeEntityData" targetname: "writeByte" label: "main/procedures.c:2220:2" }
+edge: { sourcename: "writeEntityData" targetname: "writeVarInt" label: "main/procedures.c:2221:2" }
+edge: { sourcename: "writeEntityData" targetname: "writeByte" label: "main/procedures.c:2225:10" }
+edge: { sourcename: "writeEntityData" targetname: "writeVarInt" label: "main/procedures.c:2227:3" }
+node: { title: "sizeEntityData" label: "sizeEntityData\nmain/procedures.c:2236:5\n32 bytes (static)" }
+edge: { sourcename: "sizeEntityData" targetname: "sizeVarInt" label: "main/procedures.c:2245:16" }
+edge: { sourcename: "sizeEntityData" targetname: "sizeVarInt" label: "main/procedures.c:2252:13" }
+node: { title: "sizeEntityMetadata" label: "sizeEntityMetadata\nmain/procedures.c:2256:5\n48 bytes (static)" }
+edge: { sourcename: "sizeEntityMetadata" targetname: "sizeVarInt" label: "main/procedures.c:2245:16" }
+edge: { sourcename: "sizeEntityMetadata" targetname: "sizeVarInt" label: "main/procedures.c:2252:13" }
+}

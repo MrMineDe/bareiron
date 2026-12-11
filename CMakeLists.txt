@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22)
+include($ENV{IDF_PATH}/tools/cmakev2/idf.cmake)
+project(bareiron C CXX ASM)
+idf_project_default()
+target_link_options(${project_elf} PRIVATE -Wl,--no-gc-sections)

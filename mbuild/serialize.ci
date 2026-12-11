@@ -1,0 +1,61 @@
+graph: { title: "main/serialize.c"
+node: { title: "initSerializer" label: "initSerializer\nmain/serialize.c:18:5\n32 bytes (static)" }
+node: { title: "get_program_time" label: "get_program_time\ninclude/tools.h:49:9" shape : ellipse }
+edge: { sourcename: "initSerializer" targetname: "get_program_time" label: "main/serialize.c:20:24" }
+node: { title: "fopen" label: "fopen\n/usr/include/stdio.h:271:14" shape : ellipse }
+edge: { sourcename: "initSerializer" targetname: "fopen" label: "main/serialize.c:37:15" }
+node: { title: "fread" label: "fread\n/usr/include/stdio.h:732:15" shape : ellipse }
+edge: { sourcename: "initSerializer" targetname: "fread" label: "main/serialize.c:40:17" }
+node: { title: "printf" label: "printf\n/usr/include/stdio.h:370:12" shape : ellipse }
+edge: { sourcename: "initSerializer" targetname: "printf" label: "main/serialize.c:42:4" }
+node: { title: "fclose" label: "fclose\n/usr/include/stdio.h:191:12" shape : ellipse }
+edge: { sourcename: "initSerializer" targetname: "fclose" label: "main/serialize.c:44:4" }
+node: { title: "fseek" label: "fseek\n/usr/include/stdio.h:773:12" shape : ellipse }
+edge: { sourcename: "initSerializer" targetname: "fseek" label: "main/serialize.c:57:7" }
+node: { title: "perror" label: "perror\n/usr/include/stdio.h:872:13" shape : ellipse }
+edge: { sourcename: "initSerializer" targetname: "perror" label: "main/serialize.c:58:4" }
+edge: { sourcename: "initSerializer" targetname: "fclose" label: "main/serialize.c:59:4" }
+edge: { sourcename: "initSerializer" targetname: "fread" label: "main/serialize.c:63:10" }
+edge: { sourcename: "initSerializer" targetname: "fclose" label: "main/serialize.c:64:3" }
+edge: { sourcename: "initSerializer" targetname: "printf" label: "main/serialize.c:66:4" }
+node: { title: "puts" label: "__builtin_puts\n<built-in>" shape : ellipse }
+edge: { sourcename: "initSerializer" targetname: "puts" label: "main/serialize.c:72:3" }
+edge: { sourcename: "initSerializer" targetname: "fopen" label: "main/serialize.c:75:10" }
+edge: { sourcename: "initSerializer" targetname: "perror" label: "main/serialize.c:77:4" }
+node: { title: "fwrite" label: "fwrite\n/usr/include/stdio.h:739:15" shape : ellipse }
+edge: { sourcename: "initSerializer" targetname: "fwrite" label: "main/serialize.c:83:20" }
+edge: { sourcename: "initSerializer" targetname: "perror" label: "main/serialize.c:85:4" }
+edge: { sourcename: "initSerializer" targetname: "fclose" label: "main/serialize.c:87:4" }
+edge: { sourcename: "initSerializer" targetname: "fseek" label: "main/serialize.c:91:7" }
+edge: { sourcename: "initSerializer" targetname: "perror" label: "main/serialize.c:92:4" }
+edge: { sourcename: "initSerializer" targetname: "fclose" label: "main/serialize.c:94:4" }
+edge: { sourcename: "initSerializer" targetname: "fwrite" label: "main/serialize.c:98:13" }
+edge: { sourcename: "initSerializer" targetname: "fclose" label: "main/serialize.c:99:3" }
+edge: { sourcename: "initSerializer" targetname: "perror" label: "main/serialize.c:101:4" }
+node: { title: "writeBlockChangesToDisk" label: "writeBlockChangesToDisk\nmain/serialize.c:111:6\n48 bytes (static)" }
+edge: { sourcename: "writeBlockChangesToDisk" targetname: "fopen" label: "main/serialize.c:114:21" }
+edge: { sourcename: "writeBlockChangesToDisk" targetname: "perror" label: "main/serialize.c:116:3" }
+edge: { sourcename: "writeBlockChangesToDisk" targetname: "fseek" label: "main/serialize.c:122:7" }
+edge: { sourcename: "writeBlockChangesToDisk" targetname: "fclose" label: "main/serialize.c:123:4" }
+edge: { sourcename: "writeBlockChangesToDisk" targetname: "perror" label: "main/serialize.c:124:4" }
+edge: { sourcename: "writeBlockChangesToDisk" targetname: "fwrite" label: "main/serialize.c:128:7" }
+edge: { sourcename: "writeBlockChangesToDisk" targetname: "fclose" label: "main/serialize.c:130:4" }
+edge: { sourcename: "writeBlockChangesToDisk" targetname: "perror" label: "main/serialize.c:131:4" }
+edge: { sourcename: "writeBlockChangesToDisk" targetname: "fclose" label: "main/serialize.c:136:2" }
+node: { title: "writePlayerDataToDisk" label: "writePlayerDataToDisk\nmain/serialize.c:140:6\n16 bytes (static)" }
+edge: { sourcename: "writePlayerDataToDisk" targetname: "fopen" label: "main/serialize.c:143:21" }
+edge: { sourcename: "writePlayerDataToDisk" targetname: "perror" label: "main/serialize.c:145:3" }
+edge: { sourcename: "writePlayerDataToDisk" targetname: "fseek" label: "main/serialize.c:149:6" }
+edge: { sourcename: "writePlayerDataToDisk" targetname: "fclose" label: "main/serialize.c:150:3" }
+edge: { sourcename: "writePlayerDataToDisk" targetname: "perror" label: "main/serialize.c:151:3" }
+edge: { sourcename: "writePlayerDataToDisk" targetname: "fwrite" label: "main/serialize.c:156:6" }
+edge: { sourcename: "writePlayerDataToDisk" targetname: "fclose" label: "main/serialize.c:157:3" }
+edge: { sourcename: "writePlayerDataToDisk" targetname: "perror" label: "main/serialize.c:158:3" }
+edge: { sourcename: "writePlayerDataToDisk" targetname: "fclose" label: "main/serialize.c:162:2" }
+node: { title: "writeDataToDiskOnInterval" label: "writeDataToDiskOnInterval\nmain/serialize.c:166:6\n16 bytes (static)" }
+edge: { sourcename: "writeDataToDiskOnInterval" targetname: "get_program_time" label: "main/serialize.c:169:6" }
+edge: { sourcename: "writeDataToDiskOnInterval" targetname: "get_program_time" label: "main/serialize.c:171:24" }
+edge: { sourcename: "writeDataToDiskOnInterval" targetname: "writePlayerDataToDisk" label: "main/serialize.c:174:2" }
+node: { title: "writeChestChangesToDisk" label: "writeChestChangesToDisk\nmain/serialize.c:180:6\n8 bytes (static)" }
+edge: { sourcename: "writeChestChangesToDisk" targetname: "writeBlockChangesToDisk" label: "main/serialize.c:202:2" }
+}

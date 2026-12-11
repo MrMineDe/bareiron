@@ -1,0 +1,14 @@
+# lwip_send can call these 2 only if the connection is not TCP. bareiron uses TCP only!
+cut: lwip_send: lwip_sendto
+cut: lwip_send: netconn_delete
+
+
+# done_socket only calls netconn_delete when there are no references on the socket left.
+# We are sending data through send_all and therefor still hold a reference and are not closing the socket.
+# Therefor the function can never be called from this stack
+cut: send_all > lwip_send > get_socket > tryget_socket > done_socket: netconn_delete
+
+# WARNING AI GENERATED, NOT VERIFIED
+# Bounded recursion: FUNC may appeart at most N times in the stack. Values from the source (netconn_drain recurses at most once)
+recursion-depth: netconn_drain=2
+recursion-depth: netconn_free=2

@@ -1,0 +1,46 @@
+graph: { title: "main/worldgen.c"
+node: { title: "main/worldgen.c:getTerrainAtFromCache.isra.0" label: "getTerrainAtFromCache.isra\nmain/worldgen.c:152:19\n8 bytes (static)" }
+node: { title: "getChunkHash" label: "getChunkHash\nmain/worldgen.c:13:10\n16 bytes (static)" }
+node: { title: "splitmix64" label: "splitmix64\ninclude/tools.h:43:10" shape : ellipse }
+edge: { sourcename: "getChunkHash" targetname: "splitmix64" label: "main/worldgen.c:20:9" }
+node: { title: "getChunkBiome" label: "getChunkBiome\nmain/worldgen.c:23:9\n8 bytes (static)" }
+node: { title: "getCornerHeight" label: "getCornerHeight\nmain/worldgen.c:50:9\n8 bytes (static)" }
+node: { title: "main/worldgen.c:getHeightAtFromHash" label: "getHeightAtFromHash\nmain/worldgen.c:123:16\n96 bytes (static)" }
+edge: { sourcename: "main/worldgen.c:getHeightAtFromHash" targetname: "getCornerHeight" label: "main/worldgen.c:126:22" }
+edge: { sourcename: "main/worldgen.c:getHeightAtFromHash" targetname: "getChunkBiome" label: "main/worldgen.c:134:9" }
+edge: { sourcename: "main/worldgen.c:getHeightAtFromHash" targetname: "splitmix64" label: "main/worldgen.c:20:9" }
+edge: { sourcename: "main/worldgen.c:getHeightAtFromHash" targetname: "getCornerHeight" label: "main/worldgen.c:133:7" }
+edge: { sourcename: "main/worldgen.c:getHeightAtFromHash" targetname: "getChunkBiome" label: "main/worldgen.c:132:49" }
+edge: { sourcename: "main/worldgen.c:getHeightAtFromHash" targetname: "splitmix64" label: "main/worldgen.c:20:9" }
+edge: { sourcename: "main/worldgen.c:getHeightAtFromHash" targetname: "getCornerHeight" label: "main/worldgen.c:132:7" }
+edge: { sourcename: "main/worldgen.c:getHeightAtFromHash" targetname: "getChunkBiome" label: "main/worldgen.c:131:49" }
+edge: { sourcename: "main/worldgen.c:getHeightAtFromHash" targetname: "splitmix64" label: "main/worldgen.c:20:9" }
+edge: { sourcename: "main/worldgen.c:getHeightAtFromHash" targetname: "getCornerHeight" label: "main/worldgen.c:131:7" }
+edge: { sourcename: "main/worldgen.c:getHeightAtFromHash" targetname: "getCornerHeight" label: "main/worldgen.c:130:21" }
+node: { title: "interpolate" label: "interpolate\nmain/worldgen.c:97:9\n8 bytes (static)" }
+node: { title: "getHeightAt" label: "getHeightAt\nmain/worldgen.c:140:9\n48 bytes (static)" }
+edge: { sourcename: "getHeightAt" targetname: "splitmix64" label: "main/worldgen.c:20:9" }
+edge: { sourcename: "getHeightAt" targetname: "getChunkBiome" label: "main/worldgen.c:147:29" }
+edge: { sourcename: "getHeightAt" targetname: "main/worldgen.c:getHeightAtFromHash" label: "main/worldgen.c:149:9" }
+node: { title: "getFeatureFromAnchor" label: "getFeatureFromAnchor\nmain/worldgen.c:335:14\n64 bytes (static)" }
+edge: { sourcename: "getFeatureFromAnchor" targetname: "main/worldgen.c:getHeightAtFromHash" label: "main/worldgen.c:361:15" }
+node: { title: "getTerrainAt" label: "getTerrainAt\nmain/worldgen.c:371:12\n144 bytes (dynamic,bounded)" }
+edge: { sourcename: "getTerrainAt" targetname: "getFeatureFromAnchor" label: "main/worldgen.c:383:31" }
+edge: { sourcename: "getTerrainAt" targetname: "main/worldgen.c:getHeightAtFromHash" label: "main/worldgen.c:384:25" }
+edge: { sourcename: "getTerrainAt" targetname: "main/worldgen.c:getTerrainAtFromCache.isra.0" label: "main/worldgen.c:386:9" }
+node: { title: "getBlockAt" label: "getBlockAt\nmain/worldgen.c:389:12\n64 bytes (static)" }
+node: { title: "getBlockChange" label: "getBlockChange\ninclude/procedures.h:31:12" shape : ellipse }
+edge: { sourcename: "getBlockAt" targetname: "getBlockChange" label: "main/worldgen.c:394:34" }
+edge: { sourcename: "getBlockAt" targetname: "splitmix64" label: "main/worldgen.c:20:9" }
+edge: { sourcename: "getBlockAt" targetname: "getChunkBiome" label: "main/worldgen.c:403:15" }
+edge: { sourcename: "getBlockAt" targetname: "getTerrainAt" label: "main/worldgen.c:405:9" }
+node: { title: "buildChunkSection" label: "buildChunkSection\nmain/worldgen.c:415:9\n160 bytes (dynamic,bounded)" }
+edge: { sourcename: "buildChunkSection" targetname: "splitmix64" label: "main/worldgen.c:20:9" }
+edge: { sourcename: "buildChunkSection" targetname: "getChunkBiome" label: "main/worldgen.c:426:20" }
+edge: { sourcename: "buildChunkSection" targetname: "getFeatureFromAnchor" label: "main/worldgen.c:430:37" }
+edge: { sourcename: "buildChunkSection" targetname: "getCornerHeight" label: "main/worldgen.c:110:22" }
+edge: { sourcename: "buildChunkSection" targetname: "getCornerHeight" label: "main/worldgen.c:118:7" }
+edge: { sourcename: "buildChunkSection" targetname: "getCornerHeight" label: "main/worldgen.c:116:7" }
+edge: { sourcename: "buildChunkSection" targetname: "getCornerHeight" label: "main/worldgen.c:115:7" }
+edge: { sourcename: "buildChunkSection" targetname: "main/worldgen.c:getTerrainAtFromCache.isra.0" label: "main/worldgen.c:466:36" }
+}

@@ -1,0 +1,5 @@
+main/serialize.c:18:5:initSerializer	32	static
+main/serialize.c:111:6:writeBlockChangesToDisk	48	static
+main/serialize.c:140:6:writePlayerDataToDisk	16	static
+main/serialize.c:166:6:writeDataToDiskOnInterval	16	static
+main/serialize.c:180:6:writeChestChangesToDisk	8	static

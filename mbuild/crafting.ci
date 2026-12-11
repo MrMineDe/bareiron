@@ -1,0 +1,10 @@
+graph: { title: "main/crafting.c"
+node: { title: "getCraftingOutput" label: "getCraftingOutput\nmain/crafting.c:9:6\n24 bytes (static)" }
+node: { title: "getSmeltingOutput" label: "getSmeltingOutput\nmain/crafting.c:458:6\n16 bytes (static)" }
+node: { title: "fast_rand" label: "fast_rand\ninclude/tools.h:42:10" shape : ellipse }
+edge: { sourcename: "getSmeltingOutput" targetname: "fast_rand" label: "main/crafting.c:491:21" }
+edge: { sourcename: "getSmeltingOutput" targetname: "fast_rand" label: "main/crafting.c:493:21" }
+edge: { sourcename: "getSmeltingOutput" targetname: "fast_rand" label: "main/crafting.c:495:21" }
+edge: { sourcename: "getSmeltingOutput" targetname: "fast_rand" label: "main/crafting.c:497:17" }
+edge: { sourcename: "getSmeltingOutput" targetname: "fast_rand" label: "main/crafting.c:499:17" }
+}

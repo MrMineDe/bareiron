@@ -13,8 +13,8 @@
 #   nm -S --size-sort -t d build/bareiron | grep -iE ' [bBdD] .*chest'
 
 # ---- adjust these to your project -------------------------------------
-SRC_DIR   := src
-BUILD_DIR := build
+SRC_DIR   := main
+BUILD_DIR := mbuild
 TARGET    := $(BUILD_DIR)/bareiron
 INCLUDES  := -Iinclude -I$(SRC_DIR)
 EXTRA_CFLAGS  :=

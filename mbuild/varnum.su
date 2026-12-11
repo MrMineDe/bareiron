@@ -1,0 +1,3 @@
+main/varnum.c:14:9:readVarInt	32	static
+main/varnum.c:37:5:sizeVarInt	8	static
+main/varnum.c:47:6:writeVarInt	32	static

@@ -1,0 +1,3 @@
+graph: { title: "main/registries.c"
+node: { title: "I_to_B" label: "I_to_B\nmain/registries.c:168:12\n8 bytes (static)" }
+}

@@ -10,7 +10,6 @@ extern const uint8_t tags_bin[160];
 extern const uint16_t block_palette[256]; // Block palette
 extern const uint8_t	network_block_palette[483]; // Block palette as VarInt buffer
 extern const uint16_t B_to_I[256]; // Block-to-item mapping
-uint8_t		I_to_B(const uint16_t item); // Item-to-block mapping
 
 constexpr uint8_t UUID_LEN = 16;
 constexpr uint8_t NAME_LEN = 16;
@@ -275,6 +274,7 @@ enum Block : uint8_t {
 	// B_prismarine_brick_stairs	= 255, 
 	B_unallocated			= 255, // we differ from the standard here to have a default value
 };
+static_assert(sizeof(enum Block) == sizeof(uint8_t)); // If changes, add SIZE param to enum
 
 // Item identifiers
 enum Item : uint16_t {
@@ -1694,6 +1694,7 @@ enum Item : uint16_t {
 	I_zombie_spawn_egg			 = 1163,
 	I_zombie_villager_spawn_egg		 = 1165,
 	I_zombified_piglin_spawn_egg		 = 1166,
+	I_mbified_piglin_spawn_egg		 = 1166,
 };
 
 // Biome identifiers
@@ -2010,5 +2011,7 @@ enum PacketIdPlay : uint8_t {
 	PP_use_item = 64,
 	PP_use_item_on = 63,
 };
+
+enum Block I_to_B(const enum Item item); // Item-to-block mapping
 
 #endif

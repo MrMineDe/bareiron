@@ -31,12 +31,11 @@ uint8_t clientSlotToServerSlot(int window_id, uint8_t slot);
 enum Block getBlockChange(short x, uint8_t y, short z);
 uint8_t makeBlockChange(short x, uint8_t y, short z, enum Block block);
 
-uint8_t	 isInstantlyMined(const PlayerData *player, uint8_t block);
-uint8_t	 isColumnBlock(uint8_t block);
-uint8_t	 isPassableBlock(uint8_t block);
-uint8_t	 isPassableSpawnBlock(uint8_t block);
-uint8_t	 isReplaceableBlock(uint8_t block);
-uint32_t isCompostItem(uint16_t item);
+bool	 isInstantlyMined(const PlayerData *player, uint8_t block);
+bool	 isColumnBlock(uint8_t block);
+bool	 isPassableBlock(uint8_t block);
+bool	 isPassableSpawnBlock(uint8_t block);
+bool isReplaceableBlock(uint8_t block);
 uint8_t	 getItemStackSize(uint16_t item);
 
 uint16_t getMiningResult(uint16_t held_item, uint8_t block);
@@ -46,7 +45,7 @@ void	 handlePlayerUseItem(PlayerData *player, short x, short y, short z, uint8_t
 
 void checkFluidUpdate(short x, uint8_t y, short z, uint8_t block);
 
-void spawnMob(uint8_t type, short x, uint8_t y, short z, uint8_t health);
+void spawnMob(const enum Entity type, const short x, const uint8_t y, const short z, const uint8_t health);
 void interactEntity(int entity_id, int interactor_id);
 void hurtEntity(int entity_id, int attacker_id, uint8_t damage_type, uint8_t damage);
 void handleServerTick(int64_t time_since_last_tick);

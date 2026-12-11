@@ -1,0 +1,82 @@
+graph: { title: "main/tools.c"
+node: { title: "recv_all" label: "recv_all\nmain/tools.c:46:9\n96 bytes (static)" }
+node: { title: "clock_gettime" label: "clock_gettime\n/usr/include/time.h:297:12" shape : ellipse }
+edge: { sourcename: "recv_all" targetname: "clock_gettime" label: "main/tools.c:309:2" }
+node: { title: "recv" label: "recv\n/usr/include/sys/socket.h:145:16" shape : ellipse }
+edge: { sourcename: "recv_all" targetname: "recv" label: "main/tools.c:57:15" }
+node: { title: "__errno_location" label: "__errno_location\n/usr/include/errno.h:37:13" shape : ellipse }
+edge: { sourcename: "recv_all" targetname: "__errno_location" label: "main/tools.c:59:18" }
+edge: { sourcename: "recv_all" targetname: "recv" label: "main/tools.c:68:21" }
+edge: { sourcename: "recv_all" targetname: "__errno_location" label: "main/tools.c:70:8" }
+edge: { sourcename: "recv_all" targetname: "clock_gettime" label: "main/tools.c:309:2" }
+node: { title: "disconnectClient" label: "disconnectClient\ninclude/procedures.h:21:10" shape : ellipse }
+edge: { sourcename: "recv_all" targetname: "disconnectClient" label: "main/tools.c:73:6" }
+edge: { sourcename: "recv_all" targetname: "clock_gettime" label: "main/tools.c:309:2" }
+node: { title: "__stack_chk_fail" label: "__stack_chk_fail\n<built-in>" shape : ellipse }
+edge: { sourcename: "recv_all" targetname: "__stack_chk_fail" }
+node: { title: "send_all" label: "send_all\nmain/tools.c:95:9\n112 bytes (static)" }
+edge: { sourcename: "send_all" targetname: "clock_gettime" label: "main/tools.c:309:2" }
+node: { title: "send" label: "send\n/usr/include/sys/socket.h:138:16" shape : ellipse }
+edge: { sourcename: "send_all" targetname: "send" label: "main/tools.c:110:21" }
+edge: { sourcename: "send_all" targetname: "clock_gettime" label: "main/tools.c:309:2" }
+edge: { sourcename: "send_all" targetname: "__errno_location" label: "main/tools.c:118:4" }
+edge: { sourcename: "send_all" targetname: "clock_gettime" label: "main/tools.c:309:2" }
+edge: { sourcename: "send_all" targetname: "disconnectClient" label: "main/tools.c:130:5" }
+edge: { sourcename: "send_all" targetname: "__stack_chk_fail" }
+node: { title: "discard_all" label: "discard_all\nmain/tools.c:142:6\n32 bytes (static)" }
+edge: { sourcename: "discard_all" targetname: "recv_all" label: "main/tools.c:146:28" }
+node: { title: "writeByte" label: "writeByte\nmain/tools.c:156:9\n32 bytes (static)" }
+edge: { sourcename: "writeByte" targetname: "send_all" label: "main/tools.c:158:9" }
+node: { title: "writeUint16" label: "writeUint16\nmain/tools.c:160:9\n32 bytes (static)" }
+edge: { sourcename: "writeUint16" targetname: "send_all" label: "main/tools.c:163:9" }
+edge: { sourcename: "writeUint16" targetname: "__stack_chk_fail" }
+node: { title: "writeUint32" label: "writeUint32\nmain/tools.c:165:9\n32 bytes (static)" }
+edge: { sourcename: "writeUint32" targetname: "send_all" label: "main/tools.c:168:9" }
+edge: { sourcename: "writeUint32" targetname: "__stack_chk_fail" }
+node: { title: "writeUint64" label: "writeUint64\nmain/tools.c:170:9\n32 bytes (static)" }
+edge: { sourcename: "writeUint64" targetname: "send_all" label: "main/tools.c:173:9" }
+edge: { sourcename: "writeUint64" targetname: "__stack_chk_fail" }
+node: { title: "writeFloat" label: "writeFloat\nmain/tools.c:175:9\n32 bytes (static)" }
+edge: { sourcename: "writeFloat" targetname: "send_all" label: "main/tools.c:180:9" }
+edge: { sourcename: "writeFloat" targetname: "__stack_chk_fail" }
+node: { title: "writeDouble" label: "writeDouble\nmain/tools.c:182:9\n32 bytes (static)" }
+edge: { sourcename: "writeDouble" targetname: "send_all" label: "main/tools.c:187:9" }
+edge: { sourcename: "writeDouble" targetname: "__stack_chk_fail" }
+node: { title: "readByte" label: "readByte\nmain/tools.c:190:9\n16 bytes (static)" }
+edge: { sourcename: "readByte" targetname: "recv_all" label: "main/tools.c:192:15" }
+node: { title: "readUint16" label: "readUint16\nmain/tools.c:195:10\n16 bytes (static)" }
+edge: { sourcename: "readUint16" targetname: "recv_all" label: "main/tools.c:197:15" }
+node: { title: "readInt16" label: "readInt16\nmain/tools.c:200:9\n16 bytes (static)" }
+edge: { sourcename: "readInt16" targetname: "recv_all" label: "main/tools.c:202:15" }
+node: { title: "readUint32" label: "readUint32\nmain/tools.c:205:10\n16 bytes (static)" }
+edge: { sourcename: "readUint32" targetname: "recv_all" label: "main/tools.c:207:15" }
+node: { title: "readUint64" label: "readUint64\nmain/tools.c:211:10\n16 bytes (static)" }
+edge: { sourcename: "readUint64" targetname: "recv_all" label: "main/tools.c:213:15" }
+node: { title: "readInt64" label: "readInt64\nmain/tools.c:219:9\n16 bytes (static)" }
+edge: { sourcename: "readInt64" targetname: "recv_all" label: "main/tools.c:221:15" }
+node: { title: "readFloat" label: "readFloat\nmain/tools.c:227:7\n16 bytes (static)" }
+edge: { sourcename: "readFloat" targetname: "recv_all" label: "main/tools.c:207:15" }
+node: { title: "readDouble" label: "readDouble\nmain/tools.c:234:8\n16 bytes (static)" }
+edge: { sourcename: "readDouble" targetname: "readUint64" label: "main/tools.c:236:25" }
+node: { title: "readLengthPrefixedData" label: "readLengthPrefixedData\nmain/tools.c:243:9\n32 bytes (static)" }
+node: { title: "readVarInt" label: "readVarInt\ninclude/varnum.h:10:9" shape : ellipse }
+edge: { sourcename: "readLengthPrefixedData" targetname: "readVarInt" label: "main/tools.c:245:26" }
+node: { title: "printf" label: "printf\n/usr/include/stdio.h:370:12" shape : ellipse }
+edge: { sourcename: "readLengthPrefixedData" targetname: "printf" label: "main/tools.c:247:3" }
+edge: { sourcename: "readLengthPrefixedData" targetname: "disconnectClient" label: "main/tools.c:248:3" }
+edge: { sourcename: "readLengthPrefixedData" targetname: "recv_all" label: "main/tools.c:252:9" }
+node: { title: "readString" label: "readString\nmain/tools.c:256:6\n16 bytes (static)" }
+edge: { sourcename: "readString" targetname: "readLengthPrefixedData" label: "main/tools.c:258:16" }
+node: { title: "readStringN" label: "readStringN\nmain/tools.c:262:6\n48 bytes (static)" }
+edge: { sourcename: "readStringN" targetname: "readLengthPrefixedData" label: "main/tools.c:258:16" }
+edge: { sourcename: "readStringN" targetname: "readVarInt" label: "main/tools.c:270:26" }
+edge: { sourcename: "readStringN" targetname: "recv_all" label: "main/tools.c:272:17" }
+edge: { sourcename: "readStringN" targetname: "recv_all" label: "main/tools.c:277:16" }
+edge: { sourcename: "readStringN" targetname: "recv_all" label: "main/tools.c:281:3" }
+edge: { sourcename: "readStringN" targetname: "__stack_chk_fail" }
+node: { title: "fast_rand" label: "fast_rand\nmain/tools.c:285:10\n8 bytes (static)" }
+node: { title: "splitmix64" label: "splitmix64\nmain/tools.c:293:10\n8 bytes (static)" }
+node: { title: "get_program_time" label: "get_program_time\nmain/tools.c:306:9\n48 bytes (static)" }
+edge: { sourcename: "get_program_time" targetname: "clock_gettime" label: "main/tools.c:309:2" }
+edge: { sourcename: "get_program_time" targetname: "__stack_chk_fail" }
+}

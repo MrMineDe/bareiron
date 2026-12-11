@@ -1,0 +1,10 @@
+graph: { title: "main/varnum.c"
+node: { title: "readVarInt" label: "readVarInt\nmain/varnum.c:14:9\n32 bytes (static)" }
+node: { title: "readByte" label: "readByte\ninclude/tools.h:29:10" shape : ellipse }
+edge: { sourcename: "readVarInt" targetname: "readByte" label: "main/varnum.c:20:24" }
+node: { title: "sizeVarInt" label: "sizeVarInt\nmain/varnum.c:37:5\n8 bytes (static)" }
+node: { title: "writeVarInt" label: "writeVarInt\nmain/varnum.c:47:6\n32 bytes (static)" }
+node: { title: "writeByte" label: "writeByte\ninclude/tools.h:22:9" shape : ellipse }
+edge: { sourcename: "writeVarInt" targetname: "writeByte" label: "main/varnum.c:51:4" }
+edge: { sourcename: "writeVarInt" targetname: "writeByte" label: "main/varnum.c:55:3" }
+}

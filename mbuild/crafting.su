@@ -1,0 +1,2 @@
+main/crafting.c:9:6:getCraftingOutput	24	static
+main/crafting.c:458:6:getSmeltingOutput	16	static

@@ -1,0 +1,108 @@
+graph: { title: "main/handle_packets.c"
+node: { title: "handlePacket" label: "handlePacket\nmain/handle_packets.c:44:6\n368 bytes (dynamic,bounded)" }
+node: { title: "cs_handshake" label: "cs_handshake\ninclude/packets.h:5:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_handshake" label: "main/handle_packets.c:104:3" }
+node: { title: "discard_all" label: "discard_all\ninclude/tools.h:20:7" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "discard_all" label: "main/handle_packets.c:395:2" }
+node: { title: "sc_statusResponse" label: "sc_statusResponse\ninclude/packets.h:30:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "sc_statusResponse" label: "main/handle_packets.c:115:3" }
+node: { title: "writeByte" label: "writeByte\ninclude/tools.h:22:9" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "writeByte" label: "main/handle_packets.c:119:3" }
+edge: { sourcename: "handlePacket" targetname: "writeByte" label: "main/handle_packets.c:120:3" }
+node: { title: "readUint64" label: "readUint64\ninclude/tools.h:33:10" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "readUint64" label: "main/handle_packets.c:121:3" }
+node: { title: "writeUint64" label: "writeUint64\ninclude/tools.h:25:9" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "writeUint64" label: "main/handle_packets.c:121:3" }
+edge: { sourcename: "handlePacket" targetname: "discard_all" label: "main/handle_packets.c:395:2" }
+node: { title: "cs_loginStart" label: "cs_loginStart\ninclude/packets.h:6:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_loginStart" label: "main/handle_packets.c:137:3" }
+node: { title: "__assert_fail" label: "__assert_fail\n/usr/include/assert.h:94:13" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "__assert_fail" label: "main/handle_packets.c:137:3" }
+node: { title: "reservePlayerData" label: "reservePlayerData\ninclude/procedures.h:16:9" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "reservePlayerData" label: "main/handle_packets.c:138:3" }
+edge: { sourcename: "handlePacket" targetname: "__assert_fail" label: "main/handle_packets.c:138:3" }
+node: { title: "sc_loginSuccess" label: "sc_loginSuccess\ninclude/packets.h:31:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "sc_loginSuccess" label: "main/handle_packets.c:139:3" }
+edge: { sourcename: "handlePacket" targetname: "__assert_fail" label: "main/handle_packets.c:139:3" }
+node: { title: "puts" label: "__builtin_puts\n<built-in>" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "puts" label: "main/handle_packets.c:146:3" }
+node: { title: "setClientState" label: "setClientState\ninclude/procedures.h:11:6" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "setClientState" label: "main/handle_packets.c:147:3" }
+edge: { sourcename: "handlePacket" targetname: "discard_all" label: "main/handle_packets.c:395:2" }
+node: { title: "cs_clientInformation" label: "cs_clientInformation\ninclude/packets.h:7:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_clientInformation" label: "main/handle_packets.c:160:3" }
+edge: { sourcename: "handlePacket" targetname: "__assert_fail" label: "main/handle_packets.c:160:3" }
+node: { title: "sc_knownPacks" label: "sc_knownPacks\ninclude/packets.h:32:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "sc_knownPacks" label: "main/handle_packets.c:161:3" }
+edge: { sourcename: "handlePacket" targetname: "__assert_fail" label: "main/handle_packets.c:161:3" }
+node: { title: "sc_registries" label: "sc_registries\ninclude/packets.h:67:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "sc_registries" label: "main/handle_packets.c:162:3" }
+edge: { sourcename: "handlePacket" targetname: "__assert_fail" label: "main/handle_packets.c:162:3" }
+node: { title: "sc_sendPluginMessage" label: "sc_sendPluginMessage\ninclude/packets.h:33:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "sc_sendPluginMessage" label: "main/handle_packets.c:165:11" }
+edge: { sourcename: "handlePacket" targetname: "__assert_fail" label: "main/handle_packets.c:165:11" }
+node: { title: "cs_pluginMessage" label: "cs_pluginMessage\ninclude/packets.h:8:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_pluginMessage" label: "main/handle_packets.c:171:3" }
+edge: { sourcename: "handlePacket" targetname: "puts" label: "main/handle_packets.c:174:3" }
+edge: { sourcename: "handlePacket" targetname: "setClientState" label: "main/handle_packets.c:177:3" }
+node: { title: "sc_loginPlay" label: "sc_loginPlay\ninclude/packets.h:35:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "sc_loginPlay" label: "main/handle_packets.c:178:3" }
+node: { title: "getPlayerData" label: "getPlayerData\ninclude/procedures.h:17:9" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "getPlayerData" label: "main/handle_packets.c:181:7" }
+node: { title: "spawnPlayer" label: "spawnPlayer\ninclude/procedures.h:23:10" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "spawnPlayer" label: "main/handle_packets.c:185:3" }
+node: { title: "sc_playerInfoUpdateAddPlayer" label: "sc_playerInfoUpdateAddPlayer\ninclude/packets.h:51:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "sc_playerInfoUpdateAddPlayer" label: "main/handle_packets.c:194:4" }
+node: { title: "sc_spawnEntityPlayer" label: "sc_spawnEntityPlayer\ninclude/packets.h:54:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "sc_spawnEntityPlayer" label: "main/handle_packets.c:195:4" }
+node: { title: "fast_rand" label: "fast_rand\ninclude/tools.h:42:10" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "fast_rand" label: "main/handle_packets.c:201:22" }
+node: { title: "sc_spawnEntity" label: "sc_spawnEntity\ninclude/packets.h:52:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "sc_spawnEntity" label: "main/handle_packets.c:211:4" }
+node: { title: "broadcastMobMetadata" label: "broadcastMobMetadata\ninclude/procedures.h:26:6" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "broadcastMobMetadata" label: "main/handle_packets.c:213:4" }
+edge: { sourcename: "handlePacket" targetname: "puts" label: "main/handle_packets.c:223:3" }
+edge: { sourcename: "handlePacket" targetname: "puts" label: "main/handle_packets.c:224:3" }
+node: { title: "sc_finishConfiguration" label: "sc_finishConfiguration\ninclude/packets.h:34:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "sc_finishConfiguration" label: "main/handle_packets.c:225:3" }
+edge: { sourcename: "handlePacket" targetname: "discard_all" label: "main/handle_packets.c:395:2" }
+node: { title: "cs_chat" label: "cs_chat\ninclude/packets.h:22:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_chat" label: "main/handle_packets.c:248:3" }
+node: { title: "cs_clientStatus" label: "cs_clientStatus\ninclude/packets.h:21:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_clientStatus" label: "main/handle_packets.c:261:3" }
+node: { title: "cs_clickContainer" label: "cs_clickContainer\ninclude/packets.h:19:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_clickContainer" label: "main/handle_packets.c:274:3" }
+node: { title: "cs_closeContainer" label: "cs_closeContainer\ninclude/packets.h:20:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_closeContainer" label: "main/handle_packets.c:277:3" }
+node: { title: "cs_interact" label: "cs_interact\ninclude/packets.h:23:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_interact" label: "main/handle_packets.c:294:3" }
+edge: { sourcename: "handlePacket" targetname: "discard_all" label: "main/handle_packets.c:300:3" }
+node: { title: "cs_movePlayerStatusOnly" label: "cs_movePlayerStatusOnly\ninclude/packets.h:27:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_movePlayerStatusOnly" label: "main/handle_packets.c:308:3" }
+node: { title: "cs_playerAction" label: "cs_playerAction\ninclude/packets.h:9:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_playerAction" label: "main/handle_packets.c:325:3" }
+node: { title: "cs_playerCommand" label: "cs_playerCommand\ninclude/packets.h:25:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_playerCommand" label: "main/handle_packets.c:328:3" }
+node: { title: "cs_playerInput" label: "cs_playerInput\ninclude/packets.h:24:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_playerInput" label: "main/handle_packets.c:331:3" }
+node: { title: "cs_playerLoaded" label: "cs_playerLoaded\ninclude/packets.h:26:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_playerLoaded" label: "main/handle_packets.c:334:3" }
+node: { title: "cs_setHeldItem" label: "cs_setHeldItem\ninclude/packets.h:17:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_setHeldItem" label: "main/handle_packets.c:353:3" }
+node: { title: "cs_swingArm" label: "cs_swingArm\ninclude/packets.h:18:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_swingArm" label: "main/handle_packets.c:370:3" }
+node: { title: "cs_useItem" label: "cs_useItem\ninclude/packets.h:11:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_useItem" label: "main/handle_packets.c:377:3" }
+node: { title: "cs_useItemOn" label: "cs_useItemOn\ninclude/packets.h:10:5" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "cs_useItemOn" label: "main/handle_packets.c:380:3" }
+edge: { sourcename: "handlePacket" targetname: "discard_all" label: "main/handle_packets.c:395:2" }
+edge: { sourcename: "handlePacket" targetname: "discard_all" label: "main/handle_packets.c:81:3" }
+node: { title: "printf" label: "printf\n/usr/include/stdio.h:370:12" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "printf" label: "main/handle_packets.c:85:3" }
+node: { title: "putchar" label: "__builtin_putchar\n<built-in>" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "putchar" label: "main/handle_packets.c:87:4" }
+edge: { sourcename: "handlePacket" targetname: "printf" label: "main/handle_packets.c:88:3" }
+node: { title: "__stack_chk_fail" label: "__stack_chk_fail\n<built-in>" shape : ellipse }
+edge: { sourcename: "handlePacket" targetname: "__stack_chk_fail" }
+edge: { sourcename: "handlePacket" targetname: "__stack_chk_fail" }
+}
