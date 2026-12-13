@@ -18,14 +18,9 @@
 #include "lwip/netdb.h"
 #else
 #include <sys/types.h>
-#ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#else
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
-#endif
 #include <unistd.h>
 #endif
 
@@ -37,62 +32,19 @@
 #include "tools.h"
 #include "handle_packets.h"
 
-int main()
+int start_server()
 {
-#ifdef _WIN32 //initialize windows socket
-	WSADATA wsa;
-	if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
-		fprintf(stderr, "WSAStartup failed\n");
-		exit(EXIT_FAILURE);
-	}
-#endif
-
-	// Hash the seeds to ensure they're random enough
-	world_seed = splitmix64(world_seed);
-	printf("World seed (hashed): ");
-	for (int i = 3; i >= 0; i--)
-		printf("%X", (unsigned int)((world_seed >> (8 * i)) & 255));
-
-	rng_seed = splitmix64(rng_seed);
-	printf("\nRNG seed (hashed): ");
-	for (int i = 3; i >= 0; i--)
-		printf("%X", (unsigned int)((rng_seed >> (8 * i)) & 255));
-	printf("\n\n");
-
-	// Initialize block changes entries as unallocated
-	for (int i = 0; i < MAX_BLOCK_CHANGES; i++) {
-		block_changes[i].block = B_unallocated;
-	}
-
-	// Start the disk/flash serializer (if applicable)
-	if (SYNC_WORLD_TO_DISK)
-		if (initSerializer())
-			exit(EXIT_FAILURE);
-
-	// Initialize all file descriptor references to -1 (unallocated)
-	int clients[MAX_PLAYERS], client_index = 0;
-	for (int i = 0; i < MAX_PLAYERS; i++) {
-		clients[i]		 = -1;
-		cstates_fd[i]		 = -1;
-		player_data[i].client_fd = -1;
-	}
-
 	// Create server TCP socket
 	int		   server_fd;
 	constexpr int opt = 1;
-	struct sockaddr_in server_addr, client_addr;
-	socklen_t	   addr_len = sizeof(client_addr);
+	struct sockaddr_in server_addr;
 
 	server_fd = socket(AF_INET, SOCK_STREAM, 0);
 	if (server_fd == -1) {
 		perror("socket failed");
 		exit(EXIT_FAILURE);
 	}
-#ifdef _WIN32
-	if (setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, (const char *)&opt, sizeof(opt)) < 0) {
-#else
 	if (setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0) {
-#endif
 		perror("socket options failed");
 		exit(EXIT_FAILURE);
 	}
@@ -116,56 +68,82 @@ int main()
 	}
 	printf("Server listening on port %d...\n", PORT);
 
-// Make the socket non-blocking
-// This is necessary to not starve the idle task during slow connections
-#ifdef _WIN32
-	u_long mode = 1; // 1 = non-blocking
-	if (ioctlsocket(server_fd, FIONBIO, &mode) != 0) {
-		fprintf(stderr, "Failed to set non-blocking mode\n");
-		exit(EXIT_FAILURE);
-	}
-#else
+	// Make the socket non-blocking
+	// This is necessary to not starve the idle task during slow connections
 	const int flags = fcntl(server_fd, F_GETFL, 0);
 	fcntl(server_fd, F_SETFL, flags | O_NONBLOCK);
-#endif
+	return server_fd;
+}
+
+void world_init()
+{
+	// Hash the seeds to ensure they're random enough
+	world_seed = splitmix64(world_seed);
+	printf("World seed (hashed): ");
+	for (int i = 3; i >= 0; i--)
+		printf("%X", (unsigned int)((world_seed >> (8 * i)) & 255));
+
+	rng_seed = splitmix64(rng_seed);
+	printf("\nRNG seed (hashed): ");
+	for (int i = 3; i >= 0; i--)
+		printf("%X", (unsigned int)((rng_seed >> (8 * i)) & 255));
+	printf("\n\n");
+
+	// Initialize block changes entries as unallocated
+	for (int i = 0; i < MAX_BLOCK_CHANGES; i++) {
+		block_changes[i].block = B_unallocated;
+	}
+
+	// Start the disk/flash serializer (if applicable)
+	if (SYNC_WORLD_TO_DISK && initSerializer())
+		exit(EXIT_FAILURE);
+}
+
+int main()
+{
+	const int server_fd = start_server();
+	struct sockaddr_in server_addr, client_addr;
+	socklen_t	   addr_len = sizeof(client_addr);
 
 	// Track time of last server tick (in microseconds)
 	int64_t last_tick_time = get_program_time();
 
 	/**
-   * Cycles through all connected clients, handling one packet at a time
-   * from each player. With every iteration, attempts to accept a new
-   * client connection.
-   */
+	* Cycles through all connected clients, handling one packet at a time
+   	* from each player. With every iteration, attempts to accept a new
+   	* client connection.
+   	*/
+	uint8_t pi = 0;
 	while (true) {
 		// Check if it's time to yield to the idle task
 		task_yield();
 
 		// Attempt to accept a new connection
 		for (int i = 0; i < MAX_PLAYERS; i++) {
-			if (clients[i] != -1)
+			for (uint8_t j = 0; j < 16; j++) {
+				if (players[i].uuid[j] != 0) {
+					continue;
+					break;
+				}
+			}
+			if (players[i].fd != -1)
 				continue;
-			clients[i] = accept(server_fd, (struct sockaddr *)&client_addr, &addr_len);
+			players[i].fd = accept(server_fd, (struct sockaddr *)&client_addr, &addr_len);
 			// If the accept was successful, make the client non-blocking too
-			if (clients[i] != -1) {
-				printf("New client, fd: %d\n", clients[i]);
-#ifdef _WIN32
-				u_long mode = 1;
-				ioctlsocket(clients[i], FIONBIO, &mode);
-#else
-				const int flags = fcntl(clients[i], F_GETFL, 0);
-				fcntl(clients[i], F_SETFL, flags | O_NONBLOCK);
-#endif
+			if (players[i].fd != -1) {
+				printf("New client, fd: %d\n", players[i].fd);
+				const int flags = fcntl(players[i].fd, F_GETFL, 0);
+				fcntl(players[i].fd, F_SETFL, flags | O_NONBLOCK);
 				client_count++;
 			}
 			break;
 		}
 
 		// Look for valid connected clients
-		client_index++;
-		if (client_index == MAX_PLAYERS)
-			client_index = 0;
-		if (clients[client_index] == -1)
+		pi++;
+		if (pi == MAX_PLAYERS)
+			pi = 0;
+		if (players[pi].fd == -1)
 			continue;
 
 		// Handle periodic events (server ticks)
@@ -175,59 +153,39 @@ int main()
 			last_tick_time = get_program_time();
 		}
 
-		// Handle this individual client
-		const int client_fd = clients[client_index];
-
-// Check if at least 2 bytes are available for reading
-#ifdef _WIN32
-		recv_count = recv(client_fd, recv_buffer, 2, MSG_PEEK);
-		if (recv_count == 0) {
-			disconnectClient(&clients[client_index], 1);
-			continue;
-		}
-		if (recv_count == SOCKET_ERROR) {
-			const int err = WSAGetLastError();
-			if (err == WSAEWOULDBLOCK) {
-				continue; // no data yet, keep client alive
-			} else {
-				disconnectClient(&clients[client_index], 1);
-				continue;
-			}
-		}
-#else
-		recv_count = recv(client_fd, &recv_buffer, 2, MSG_PEEK);
+		// Check if at least 2 bytes are available for reading
+		recv_count = recv(players[pi].fd, &recv_buffer, 2, MSG_PEEK);
 		if (recv_count < 2) {
 			if (recv_count == 0 ||
 			    (recv_count < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
-				disconnectClient(&clients[client_index], 1);
+				disconnectClient(pi, 1);
 			}
 			continue;
 		}
-#endif
 		// Handle 0xBEEF and 0xFEED packets for dumping/uploading world data
 		if (DEV_ENABLE_BEEF_DUMPS) {
 			// Received BEEF packet, dump world data and disconnect
 			if (recv_buffer[0] == 0xBE && recv_buffer[1] == 0xEF &&
-					getClientState(client_fd) == CSTATE_NONE) {
+					players[pi].state == CSTATE_NONE) {
 				// Send block changes and player data back to back
 				// The client is expected to know (or calculate) the size of these buffers
-				send_all(client_fd, block_changes, sizeof(block_changes));
-				send_all(client_fd, player_data, sizeof(player_data));
+				send_all(pi, block_changes, sizeof(block_changes));
+				send_all(pi, players, sizeof(players));
 				// Flush the socket and receive everything left on the wire
-				shutdown(client_fd, SHUT_WR);
-				recv_all(client_fd, recv_buffer, sizeof(recv_buffer), false);
+				shutdown(pi, SHUT_WR);
+				recv_all(pi, recv_buffer, sizeof(recv_buffer), false);
 				// Kick the client
-				disconnectClient(&clients[client_index], 6);
+				disconnectClient(pi, 6);
 				continue;
 			}
 			// Received FEED packet, load world data from socket and disconnect
 			if (recv_buffer[0] == 0xFE && recv_buffer[1] == 0xED &&
-					getClientState(client_fd) == CSTATE_NONE) {
+					players[pi].state == CSTATE_NONE) {
 				// Consume 0xFEED bytes (previous read was just a peek)
-				recv_all(client_fd, recv_buffer, 2, false);
+				recv_all(pi, recv_buffer, 2, false);
 				// Write full buffers straight into memory
-				recv_all(client_fd, block_changes, sizeof(block_changes), false);
-				recv_all(client_fd, player_data, sizeof(player_data), false);
+				recv_all(pi, block_changes, sizeof(block_changes), false);
+				recv_all(pi, players, sizeof(players), false);
 				// Recover block_changes_count
 				for (int i = 0; i < MAX_BLOCK_CHANGES; i++) {
 					if (block_changes[i].block == B_unallocated)
@@ -241,45 +199,40 @@ int main()
 				if (SYNC_WORLD_TO_DISK) writeBlockChangesToDisk(0, block_changes_count);
 				if (SYNC_WORLD_TO_DISK) writePlayerDataToDisk();
 				// Kick the client
-				disconnectClient(&clients[client_index], 7);
+				disconnectClient(pi, 7);
 				continue;
 			}
 		}
 
 		// Read packet length
-		const int length = readVarInt(client_fd);
+		const int length = readVarInt(pi);
 		if (length == VARNUM_ERROR) {
-			disconnectClient(&clients[client_index], 2);
+			disconnectClient(pi, 2);
 			continue;
 		}
 		// Read packet ID
-		const int packet_id = readVarInt(client_fd);
+		const int packet_id = readVarInt(pi);
 		if (packet_id == VARNUM_ERROR) {
-			disconnectClient(&clients[client_index], 3);
+			disconnectClient(pi, 3);
 			continue;
 		}
 		// Get client connection state
-		const enum CLIENT_STATE state = getClientState(client_fd);
+		const enum CLIENT_STATE state = players[pi].state;
 		// Disconnect on legacy server list ping
 		if (state == CSTATE_NONE && length == 254 && packet_id == 122) {
-			disconnectClient(&clients[client_index], 5);
+			disconnectClient(pi, 5);
 			continue;
 		}
 		// Handle packet data
-		handlePacket(client_fd, length - sizeVarInt(packet_id), packet_id, state);
+		pi = handlePacket(pi, length - sizeVarInt(packet_id), packet_id, state);
 		if (recv_count == 0 ||
 		    (recv_count == -1 && errno != EAGAIN && errno != EWOULDBLOCK)) {
-			disconnectClient(&clients[client_index], 4);
+			disconnectClient(pi, 4);
 			continue;
 		}
 	}
 
 	close(server_fd);
-
-#ifdef _WIN32 //cleanup windows socket
-	WSACleanup();
-#endif
-
 	printf("Server closed.\n");
 }
 

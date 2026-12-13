@@ -7,13 +7,8 @@
 #include "lwip/netdb.h"
 #include "esp_timer.h"
 #else
-#ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#else
 #include <sys/socket.h>
 #include <arpa/inet.h>
-#endif
 #include <unistd.h>
 #include <time.h>
 #ifndef CLOCK_MONOTONIC
@@ -43,7 +38,7 @@ static uint64_t htonll(uint64_t value)
 uint64_t total_bytes_received = 0;
 
 // TODO CONSIDER move require_first to buf, also make it boolean
-ssize_t recv_all(int client_fd, void *const buf, const size_t n, const bool require_first)
+ssize_t recv_all(const uint8_t pi, void *const buf, const size_t n, const bool require_first)
 {
 	char  *p     = buf;
 	size_t total = 0;
@@ -54,7 +49,7 @@ ssize_t recv_all(int client_fd, void *const buf, const size_t n, const bool requ
 
 	// If requested, exit early when first byte not immediately available
 	if (require_first) {
-		ssize_t r = recv(client_fd, p, 1, MSG_PEEK);
+		ssize_t r = recv(players[pi].fd, p, 1, MSG_PEEK);
 		if (r <= 0) {
 			if (r < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
 				return 0; // no first byte available yet
@@ -65,12 +60,12 @@ ssize_t recv_all(int client_fd, void *const buf, const size_t n, const bool requ
 
 	// Busy-wait (with task yielding) until we get exactly n bytes
 	while (total < n) {
-		const ssize_t r = recv(client_fd, p + total, n - total, 0);
+		const ssize_t r = recv(players[pi].fd, p + total, n - total, 0);
 		if (r < 0) {
 			if (errno == EAGAIN || errno == EWOULDBLOCK) {
 				// handle network timeout
 				if (get_program_time() - last_update_time > NETWORK_TIMEOUT_TIME) {
-					disconnectClient(&client_fd, -1);
+					disconnectClient(players[pi].fd, -1);
 					return -1;
 				}
 				task_yield();
@@ -92,8 +87,10 @@ ssize_t recv_all(int client_fd, void *const buf, const size_t n, const bool requ
 	return total; // got exactly n bytes
 }
 
-ssize_t send_all(int client_fd, const void *const buf, const ssize_t len)
+ssize_t send_all(uint8_t const pi, const void *const buf, const ssize_t len)
 {
+	if (players[pi].fd == FD_NOT_IN_USE) return -1;
+
 	// Treat any input buffer as *uint8_t for simplicity
 	const uint8_t *p    = (const uint8_t *)buf;
 	ssize_t	       sent = 0;
@@ -104,11 +101,7 @@ ssize_t send_all(int client_fd, const void *const buf, const ssize_t len)
 
 	// Busy-wait (with task yielding) until all data has been sent
 	while (sent < len) {
-#ifdef _WIN32
-		const ssize_t n = send(client_fd, p + sent, len - sent, 0);
-#else
-		const ssize_t n = send(client_fd, p + sent, len - sent, MSG_NOSIGNAL);
-#endif
+		const ssize_t n = send(players[pi].fd, p + sent, len - sent, MSG_NOSIGNAL);
 		if (n > 0) { // some data was sent, log it
 			sent += n;
 			last_update_time = get_program_time();
@@ -118,16 +111,13 @@ ssize_t send_all(int client_fd, const void *const buf, const ssize_t len)
 			errno = ECONNRESET;
 			return -1;
 		}
-// not yet ready to transmit, try again
-#ifdef _WIN32 //handles windows socket timeout
-		int err = WSAGetLastError();
-		if (err == WSAEWOULDBLOCK || err == WSAEINTR) {
-#else
+		// not yet ready to transmit, try again
 		if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
-#endif
 			// handle network timeout
 			if (get_program_time() - last_update_time > NETWORK_TIMEOUT_TIME) {
-				disconnectClient(&client_fd, -2);
+				close(players[pi].fd);
+				players[pi].fd = -1;
+				// disconnectClient(&client_fd, -2);
 				return -1;
 			}
 			task_yield();
@@ -153,48 +143,48 @@ void discard_all(const int client_fd, size_t remaining, uint8_t require_first)
 	}
 }
 
-ssize_t writeByte(const int client_fd, const uint8_t byte)
+ssize_t writeByte(uint8_t pi, const uint8_t byte)
 {
-	return send_all(client_fd, &byte, 1);
+	return send_all(pi, &byte, 1);
 }
-ssize_t writeUint16(const int client_fd, const uint16_t num)
+ssize_t writeUint16(int client_fd, const uint16_t num)
 {
 	const uint16_t be = htons(num);
-	return send_all(client_fd, &be, sizeof(be));
+	return send_all(&client_fd, &be, sizeof(be));
 }
-ssize_t writeUint32(const int client_fd, const uint32_t num)
+ssize_t writeUint32(int client_fd, const uint32_t num)
 {
 	const uint32_t be = htonl(num);
-	return send_all(client_fd, &be, sizeof(be));
+	return send_all(&client_fd, &be, sizeof(be));
 }
-ssize_t writeUint64(const int client_fd, const uint64_t num)
+ssize_t writeUint64(const uint8_t pi, const uint64_t num)
 {
 	const uint64_t be = htonll(num);
-	return send_all(client_fd, &be, sizeof(be));
+	return send_all(pi, &be, sizeof(be));
 }
-ssize_t writeFloat(const int client_fd, const float num)
+ssize_t writeFloat(int client_fd, const float num)
 {
 	uint32_t bits;
 	memcpy(&bits, &num, sizeof(bits));
 	bits = htonl(bits);
-	return send_all(client_fd, &bits, sizeof(bits));
+	return send_all(&client_fd, &bits, sizeof(bits));
 }
-ssize_t writeDouble(const int client_fd, const double num)
+ssize_t writeDouble(int client_fd, const double num)
 {
 	uint64_t bits;
 	memcpy(&bits, &num, sizeof(bits));
 	bits = htonll(bits);
-	return send_all(client_fd, &bits, sizeof(bits));
+	return send_all(&client_fd, &bits, sizeof(bits));
 }
 
-uint8_t readByte(const int client_fd)
+uint8_t readByte(const uint8_t pi)
 {
-	recv_count = recv_all(client_fd, recv_buffer, 1, false);
+	recv_count = recv_all(pi, recv_buffer, 1, false);
 	return recv_buffer[0];
 }
-uint16_t readUint16(const int client_fd)
+uint16_t readUint16(const uint8_t pi)
 {
-	recv_count = recv_all(client_fd, recv_buffer, 2, false);
+	recv_count = recv_all(pi, recv_buffer, 2, false);
 	return ((uint16_t)recv_buffer[0] << 8) | recv_buffer[1];
 }
 int16_t readInt16(const int client_fd)
@@ -208,9 +198,9 @@ uint32_t readUint32(const int client_fd)
 	return ((uint32_t)recv_buffer[0] << 24) | ((uint32_t)recv_buffer[1] << 16) |
 	       ((uint32_t)recv_buffer[2] << 8) | ((uint32_t)recv_buffer[3]);
 }
-uint64_t readUint64(const int client_fd)
+uint64_t readUint64(const uint8_t pi)
 {
-	recv_count = recv_all(client_fd, recv_buffer, 8, false);
+	recv_count = recv_all(pi, recv_buffer, 8, false);
 	return ((uint64_t)recv_buffer[0] << 56) | ((uint64_t)recv_buffer[1] << 48) |
 	       ((uint64_t)recv_buffer[2] << 40) | ((uint64_t)recv_buffer[3] << 32) |
 	       ((uint64_t)recv_buffer[4] << 24) | ((uint64_t)recv_buffer[5] << 16) |
@@ -240,22 +230,22 @@ double readDouble(const int client_fd)
 }
 
 // Receive length prefixed data with bounds checking
-ssize_t readLengthPrefixedData(int client_fd)
+ssize_t readLengthPrefixedData(const uint8_t pi)
 {
-	const uint32_t length = readVarInt(client_fd);
+	const uint32_t length = readVarInt(pi);
 	if (length >= MAX_RECV_BUF_LEN) {
 		printf("ERROR: Received length (%lu) exceeds maximum (%u)\n", length, MAX_RECV_BUF_LEN);
-		disconnectClient(&client_fd, -1);
+		disconnectClient(pi, -1); // TODO NOW move away
 		recv_count = 0;
 		return 0;
 	}
-	return recv_all(client_fd, recv_buffer, length, false);
+	return recv_all(pi, recv_buffer, length, false);
 }
 
 // Reads a networked string into recv_buffer
-void readString(const int client_fd)
+void readString(const uint8_t pi)
 {
-	recv_count		= readLengthPrefixedData(client_fd);
+	recv_count		= readLengthPrefixedData(pi);
 	recv_buffer[recv_count] = '\0';
 }
 // Reads a networked string of up to N bytes into recv_buffer

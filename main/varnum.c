@@ -1,23 +1,18 @@
 #include <stdint.h>
-#ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#else
 #include <arpa/inet.h>
-#endif
 #include <unistd.h>
 
 #include "varnum.h"
 #include "globals.h"
 #include "tools.h"
 
-int32_t readVarInt(const int client_fd)
+int32_t readVarInt(const uint8_t pi)
 {
 	int32_t value	 = 0;
 	int	position = 0;
 
 	while (true) {
-		const uint8_t byte = readByte(client_fd);
+		const uint8_t byte = readByte(pi);
 		if (recv_count != 1)
 			return VARNUM_ERROR;
 
@@ -44,15 +39,15 @@ int sizeVarInt(uint32_t value)
 	return size;
 }
 
-void writeVarInt(const int client_fd, uint32_t value)
+bool writeVarInt(const uint8_t pi, uint32_t value)
 {
 	while (true) {
 		if ((value & ~SEGMENT_BITS) == 0) {
-			writeByte(client_fd, value);
-			return;
+			return writeByte(pi, value) == -1;
 		}
 
-		writeByte(client_fd, (value & SEGMENT_BITS) | CONTINUE_BIT);
+		if (writeByte(pi, (value & SEGMENT_BITS) | CONTINUE_BIT) == -1)
+			return EXIT_FAILURE;
 
 		value >>= 7;
 	}

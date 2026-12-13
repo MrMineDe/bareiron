@@ -60,11 +60,11 @@ int initSerializer()
 			return 1;
 		}
 		// Read player data directly into memory
-		read = fread(player_data, 1, sizeof(player_data), file);
+		read = fread(players, 1, sizeof(players), file);
 		fclose(file);
-		if (read != sizeof(player_data)) {
+		if (read != sizeof(players)) {
 			printf("Read %u bytes from \"world.bin\", expected %u (player data). Aborting.\n",
-			       read, sizeof(player_data));
+			       read, sizeof(players));
 			return 1;
 		}
 
@@ -95,9 +95,9 @@ int initSerializer()
 			return 1;
 		}
 		// Write initial player data to disk (should be just nulls?)
-		written = fwrite(player_data, 1, sizeof(player_data), file);
+		written = fwrite(players, 1, sizeof(players), file);
 		fclose(file);
-		if (written != sizeof(player_data)) {
+		if (written != sizeof(players)) {
 			perror("Failed to write initial player data to \"world.bin\".\n"
 			       "Consider checking permissions or disabling SYNC_WORLD_TO_DISK in \"globals.h\".");
 			return 1;
@@ -153,7 +153,7 @@ void writePlayerDataToDisk()
 	}
 	// Write full player data array to file
 	// Since this is a bigger write, it should ideally be done infrequently
-	if (fwrite(&player_data, 1, sizeof(player_data), file) != sizeof(player_data)) {
+	if (fwrite(&players, 1, sizeof(players), file) != sizeof(players)) {
 		fclose(file);
 		perror("Failed to write to \"world.bin\". Player updates have been dropped.");
 		return;

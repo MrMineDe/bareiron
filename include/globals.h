@@ -216,7 +216,8 @@ typedef struct {
 typedef struct {
 	uint8_t uuid[16];
 	char	name[16];
-	int	client_fd;
+	uint8_t fd; // 127 means no fd
+	enum CLIENT_STATE state; // TODO combine with fd?
 	short	x;
 	uint8_t y;
 	short	z;
@@ -293,7 +294,7 @@ typedef struct {
 extern BlockChange block_changes[MAX_BLOCK_CHANGES];
 extern int	   block_changes_count;
 
-extern PlayerData player_data[MAX_PLAYERS];
+extern PlayerData players[MAX_PLAYERS];
 extern int	  player_data_count;
 
 extern MobData mob_data[MAX_MOBS];

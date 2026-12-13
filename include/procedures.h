@@ -5,20 +5,19 @@
 
 #include "globals.h"
 
-extern int cstates_fd[MAX_PLAYERS];
-extern enum CLIENT_STATE cstates[MAX_PLAYERS];
+constexpr uint8_t FD_NOT_IN_USE = 127;
 
 void setClientState(int client_fd, enum CLIENT_STATE new_state);
 enum CLIENT_STATE getClientState(int client_fd);
 int  getClientIndex(int client_fd);
 
 void	    resetPlayerData(PlayerData *player);
-int	    reservePlayerData(int client_fd, const uint8_t *uuid, const char *name);
-int	    getPlayerData(int client_fd, PlayerData **output);
+uint8_t reservePlayerData(uint8_t pi, const uint8_t *uuid, const char *name);
+bool getPlayerData(int client_fd, PlayerData **output);
 PlayerData *getPlayerByName(int start_offset, int end_offset, uint8_t *buffer);
 void	    handlePlayerDisconnect(int client_fd);
 void	    handlePlayerJoin(PlayerData *player);
-void	    disconnectClient(int *client_fd, int cause);
+void	    disconnectClient(uint8_t pi, int cause);
 int	    givePlayerItem(PlayerData *player, uint16_t item, uint8_t count);
 void	    spawnPlayer(PlayerData *player);
 

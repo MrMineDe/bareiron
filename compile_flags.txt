@@ -1,2 +1,5 @@
 -std=gnu23
+-Wall
+-Wextra
+-Wimplicit-int-conversion
 -Iinclude

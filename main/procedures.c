@@ -2,9 +2,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
-#ifdef _WIN32
-#include <winsock2.h>
-#endif
 
 #include "globals.h"
 #include "tools.h"
@@ -16,9 +13,7 @@
 #include "serialize.h"
 #include "procedures.h"
 
-int cstates_fd[MAX_PLAYERS];
-enum CLIENT_STATE cstates[MAX_PLAYERS] = {CSTATE_NOT_ALLOCATED};
-
+// TODO reform client states?
 void setClientState(const int client_fd, const enum CLIENT_STATE new_state)
 {
 	// Look for a client state with a matching file descriptor
@@ -81,28 +76,34 @@ void resetPlayerData(PlayerData *const player)
 }
 
 // Assigns the given data to a player_data entry
-int reservePlayerData(const int client_fd, const uint8_t *const uuid, const char *const name)
+uint8_t reservePlayerData(const uint8_t pi, const uint8_t *const uuid, const char *const name)
 {
 	for (int i = 0; i < MAX_PLAYERS; i++) {
 		// Found existing player entry (UUID match)
-		if (memcmp(player_data[i].uuid, uuid, 16) == 0) {
-			// Set network file descriptor and username
-			player_data[i].client_fd = client_fd;
-			memcpy(player_data[i].name, name, 16);
+		if (memcmp(players[i].uuid, uuid, 16) == 0) {
+			// Set username
+			memcpy(players[i].name, name, 16);
 			// Flag player as loading
-			player_data[i].client_loading = true;
-			player_data[i].flagval_16 = 0;
+			players[i].client_loading = true;
+			players[i].flagval_16 = 0;
 			// Reset their recently visited chunk list
 			for (int j = 0; j < VISITED_HISTORY; j++) {
-				player_data[i].visited_x[j] = 32767;
-				player_data[i].visited_z[j] = 32767;
+				players[i].visited_x[j] = 32767;
+				players[i].visited_z[j] = 32767;
 			}
-			return 0;
+			players[i].fd = players[pi].fd;
+			if (i != pi)
+				players[pi].fd = FD_NOT_IN_USE;
+			return i;
 		}
-		// Search for unallocated player slots
+
+
+		// Search for unallocated player slots (with no connections)
+		if (players[i].fd != FD_NOT_IN_USE) continue;
+
 		bool empty = true;
 		for (uint8_t j = 0; j < 16; j++) {
-			if (player_data[i].uuid[j] != 0) {
+			if (players[i].uuid[j] != 0) {
 				empty = false;
 				break;
 			}
@@ -113,44 +114,49 @@ int reservePlayerData(const int client_fd, const uint8_t *const uuid, const char
 
 		// Found free space for a player, initialize default parameters
 		if (player_data_count >= MAX_PLAYERS)
-			return 1;
-		player_data[i].client_fd = client_fd;
-		player_data[i].client_loading = true;
-		player_data[i].flagval_16 = 0;
-		memcpy(player_data[i].uuid, uuid, 16);
-		memcpy(player_data[i].name, name, 16);
-		resetPlayerData(&player_data[i]);
+			return EXIT_FAILURE;
+		players[i].client_loading = true;
+		players[i].flagval_16 = 0;
+		memcpy(players[i].uuid, uuid, 16);
+		memcpy(players[i].name, name, 16);
+		resetPlayerData(&players[i]);
 		player_data_count++;
-		return 0;
-	}
 
-	return 1;
+		players[i].fd = players[pi].fd;
+		if (i != pi)
+			players[pi].fd = FD_NOT_IN_USE;
+		return i;
+	} // TODO crash here?
+
+	return pi;
 }
 
-int getPlayerData(const int client_fd, PlayerData **const output)
+// TODO use index, not pointers
+bool getPlayerData(const int client_fd, PlayerData **const output)
 {
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (player_data[i].client_fd == client_fd) {
-			*output = &player_data[i];
-			return 0;
+		if (players[i].client_fd == client_fd) {
+			*output = &players[i];
+			return EXIT_SUCCESS;
 		}
 	}
-	return 1;
+	return EXIT_FAILURE;
 }
 
 // Returns the player with the given name, or NULL if not found
+// TODO use index, not pointers
 PlayerData *getPlayerByName(const int start_offset, const int end_offset, uint8_t *const buffer)
 {
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (player_data[i].client_fd == -1)
+		if (players[i].client_fd == -1)
 			continue;
 		int j;
 		for (j = start_offset; j < end_offset && j < 256 && buffer[j] != ' '; j++) {
-			if (player_data[i].name[j - start_offset] != buffer[j])
+			if (players[i].name[j - start_offset] != buffer[j])
 				break;
 		}
 		if ((j == end_offset || buffer[j] == ' ') && j < 256) {
-			return &player_data[i];
+			return &players[i];
 		}
 	}
 	return NULL;
@@ -161,25 +167,27 @@ void handlePlayerDisconnect(const int client_fd)
 {
 	// Search for a corresponding player in the player data array
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (player_data[i].client_fd != client_fd)
+		if (players[i].client_fd != client_fd)
 			continue;
 		// Mark the player as being offline
-		player_data[i].client_fd = -1;
+		players[i].client_fd = -1;
 		// Prepare leave message for broadcast
-		const uint8_t player_name_len = strlen(player_data[i].name);
-		strcpy((char *)recv_buffer, player_data[i].name);
+		const uint8_t player_name_len = strlen(players[i].name);
+		strcpy((char *)recv_buffer, players[i].name);
 		strcpy((char *)recv_buffer + player_name_len, " left the game");
 		// Broadcast this player's leave to all other connected clients
 		for (int j = 0; j < MAX_PLAYERS; j++) {
-			if (player_data[j].client_fd == client_fd)
+			if (players[j].client_fd == client_fd)
 				continue;
-			if (player_data[j].client_loading)
+			if (players[j].client_loading)
 				continue;
 			// Send chat message
-			sc_systemChat(player_data[j].client_fd, (char *)recv_buffer,
+			// TODO NOW handle errors here
+			sc_systemChat(players[j].client_fd, (char *)recv_buffer,
 				      14 + player_name_len);
 			// Remove leaving player's entity
-			sc_removeEntity(player_data[j].client_fd, client_fd);
+			if (sc_removeEntity(players[j].client_fd, client_fd))
+				disconnectClient(&players[i].client_fd, 0);
 		}
 		break;
 	}
@@ -202,11 +210,15 @@ void handlePlayerJoin(PlayerData *const player)
 
 	// Inform other clients (and the joining client) of the player's name and entity
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		sc_systemChat(player_data[i].client_fd, (char *)recv_buffer, 16 + player_name_len);
-		sc_playerInfoUpdateAddPlayer(player_data[i].client_fd, *player);
-		if (player_data[i].client_fd != player->client_fd) {
-			sc_spawnEntityPlayer(player_data[i].client_fd, *player);
+		bool disconnected = false;
+		disconnected |= sc_systemChat(players[i].client_fd, (char *)recv_buffer, 16 + player_name_len);
+		disconnected |= sc_playerInfoUpdateAddPlayer(players[i].client_fd, *player);
+		if (players[i].client_fd != player->client_fd) {
+			disconnected |= sc_spawnEntityPlayer(players[i].client_fd, *player);
 		}
+
+		if (disconnected)
+			disconnectClient(&players[i].client_fd, 0);
 	}
 
 	// Clear "client loading" flag and fallback timer
@@ -214,22 +226,16 @@ void handlePlayerJoin(PlayerData *const player)
 	player->flagval_16 = 0;
 }
 
-void disconnectClient(int *const client_fd, const int cause)
+void disconnectClient(uint8_t const pi, const int cause)
 {
-	if (*client_fd == -1)
+	if (players[pi].fd == -1)
 		return;
-	client_count--;
-	setClientState(*client_fd, CSTATE_NONE);
-	handlePlayerDisconnect(*client_fd);
-#ifdef _WIN32
-	closesocket(*client_fd);
-	printf("Disconnected client %d, cause: %d, errno: %d\n", *client_fd, cause,
-	       WSAGetLastError());
-#else
-	close(*client_fd);
-	printf("Disconnected client %d, cause: %d, errno: %d\n\n", *client_fd, cause, errno);
-#endif
-	*client_fd = -1;
+	client_count--; // TODO NOW ??
+	setClientState(players[pi].fd, CSTATE_NONE);
+	handlePlayerDisconnect(players[pi].fd);
+	close(players[pi].fd);
+	printf("Disconnected client %d, cause: %d, errno: %d\n\n", players[pi].fd, cause, errno);
+	players[pi].fd = -1;
 }
 
 // TODO remove recursion. This is documented in indirect.txt as max recrusion=2. Document changes!!!
@@ -458,7 +464,7 @@ void broadcastPlayerMetadata(PlayerData *const player)
 				  } };
 
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		const PlayerData *const other_player = &player_data[i];
+		const PlayerData *const other_player = &players[i];
 		const int	    client_fd	 = other_player->client_fd;
 
 		if (client_fd == -1)
@@ -505,7 +511,7 @@ void broadcastMobMetadata(int client_fd, const int entity_id)
 
 	if (client_fd == -1) {
 		for (int i = 0; i < MAX_PLAYERS; i++) {
-			const PlayerData *const player = &player_data[i];
+			const PlayerData *const player = &players[i];
 			client_fd	   = player->client_fd;
 
 			if (client_fd == -1)
@@ -544,14 +550,14 @@ void failBlockChange(const short x, const uint8_t y, const short z, const uint8_
 
 	// Broadcast a new update to all players
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (player_data[i].client_fd == -1)
+		if (players[i].client_fd == -1)
 			continue;
-		if (player_data[i].client_loading)
+		if (players[i].client_loading)
 			continue;
 		// Reset the block they tried to change
-		sc_blockUpdate(player_data[i].client_fd, x, y, z, before);
+		sc_blockUpdate(players[i].client_fd, x, y, z, before);
 		// Broadcast a chat message warning about the limit
-		sc_systemChat(player_data[i].client_fd,
+		sc_systemChat(players[i].client_fd,
 			      "Block changes limit exceeded. Restore original terrain to continue.",
 			      67);
 	}
@@ -561,11 +567,11 @@ uint8_t makeBlockChange(const short x, const uint8_t y, const short z, const enu
 {
 	// Transmit block update to all in-game clients
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (player_data[i].client_fd == -1)
+		if (players[i].client_fd == -1)
 			continue;
-		if (player_data[i].client_loading)
+		if (players[i].client_loading)
 			continue;
-		sc_blockUpdate(player_data[i].client_fd, x, y, z, block);
+		sc_blockUpdate(players[i].client_fd, x, y, z, block);
 	}
 
 	// Calculate terrain at these coordinates and compare it to the input block.
@@ -1479,15 +1485,15 @@ void spawnMob(const enum Entity type, const short x, const uint8_t y, const shor
 
 		// Broadcast entity creation to all players
 		for (int j = 0; j < MAX_PLAYERS; j++) {
-			if (player_data[j].client_fd == -1)
+			if (players[j].client_fd == -1)
 				continue;
 			sc_spawnEntity(
-				player_data[j].client_fd,
+				players[j].client_fd,
 				-2 - i, // Use negative IDs to avoid conflicts with player IDs
 				uuid, // Use the UUID generated above
 				type, (double)x + 0.5f, y, (double)z + 0.5f,
 				// Face opposite of the player, as if looking at them when spawning
-				(player_data[j].yaw + 127) & 255, 0);
+				(players[j].yaw + 127) & 255, 0);
 		}
 
 		// Freshly spawned mobs currently don't need metadata updates.
@@ -1528,7 +1534,7 @@ void interactEntity(const int entity_id, const int interactor_id)
 		givePlayerItem(player, I_white_wool, item_count);
 
 		for (int i = 0; i < MAX_PLAYERS; i++) {
-			const PlayerData *const player    = &player_data[i];
+			const PlayerData *const player    = &players[i];
 			const int	    client_fd = player->client_fd;
 
 			if (client_fd == -1)
@@ -1856,7 +1862,7 @@ void hurtEntity(const int entity_id, const int attacker_id, const uint8_t damage
 
 	// Broadcast damage event to all players
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		const int client_fd = player_data[i].client_fd;
+		const int client_fd = players[i].client_fd;
 		if (client_fd == -1)
 			continue;
 		sc_damageEvent(client_fd, entity_id, damage_type);
@@ -1882,7 +1888,7 @@ void handleServerTick(const int64_t time_since_last_tick)
 
 	// Update player events
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		PlayerData *const player = &player_data[i];
+		PlayerData *const player = &players[i];
 		if (player->client_fd == -1)
 			continue; // Skip offline players
 		if (player->client_loading) {
@@ -1904,7 +1910,7 @@ void handleServerTick(const int64_t time_since_last_tick)
 		// Handle eating animation
 		if (player->eating) {
 			if (player->flagval_16 >= (uint16_t)(1.6f * TICKS_PER_SECOND)) {
-				handlePlayerEating(&player_data[i], false);
+				handlePlayerEating(&players[i], false);
 				player->eating = false;
 				player->flagval_16 = 0;
 			} else
@@ -1974,12 +1980,12 @@ void handleServerTick(const int64_t time_since_last_tick)
 			}
 			mob_data[i].type = 0;
 			for (int j = 0; j < MAX_PLAYERS; j++) {
-				if (player_data[j].client_fd == -1)
+				if (players[j].client_fd == -1)
 					continue;
 				// Spawn death smoke particles
-				sc_entityEvent(player_data[j].client_fd, entity_id, 60);
+				sc_entityEvent(players[j].client_fd, entity_id, 60);
 				// Remove the entity from the client
-				sc_removeEntity(player_data[j].client_fd, entity_id);
+				sc_removeEntity(players[j].client_fd, entity_id);
 			}
 			continue;
 		}
@@ -2022,16 +2028,16 @@ void handleServerTick(const int64_t time_since_last_tick)
 		}
 
 		// Find the player closest to this mob
-		const PlayerData *closest_player = &player_data[0];
+		const PlayerData *closest_player = &players[0];
 		uint32_t    closest_dist   = 2147483647;
 		for (int j = 0; j < MAX_PLAYERS; j++) {
-			if (player_data[j].client_fd == -1)
+			if (players[j].client_fd == -1)
 				continue;
-			uint16_t curr_dist = (abs(mob_data[i].x - player_data[j].x) +
-					      abs(mob_data[i].z - player_data[j].z));
+			uint16_t curr_dist = (abs(mob_data[i].x - players[j].x) +
+					      abs(mob_data[i].z - players[j].z));
 			if (curr_dist < closest_dist) {
 				closest_dist   = curr_dist;
-				closest_player = &player_data[j];
+				closest_player = &players[j];
 			}
 		}
 
@@ -2189,11 +2195,11 @@ void handleServerTick(const int64_t time_since_last_tick)
 
 		// Broadcast relevant entity movement packets
 		for (int j = 0; j < MAX_PLAYERS; j++) {
-			if (player_data[j].client_fd == -1)
+			if (players[j].client_fd == -1)
 				continue;
-			sc_teleportEntity(player_data[j].client_fd, entity_id, (double)new_x + 0.5,
+			sc_teleportEntity(players[j].client_fd, entity_id, (double)new_x + 0.5,
 					  new_y, (double)new_z + 0.5, yaw * 360 / 256, 0);
-			sc_setHeadRotation(player_data[j].client_fd, entity_id, yaw);
+			sc_setHeadRotation(players[j].client_fd, entity_id, yaw);
 		}
 	}
 }
@@ -2204,15 +2210,15 @@ void broadcastChestUpdate(const int origin_fd, const uint8_t *const storage_ptr,
 			  const uint8_t slot)
 {
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (player_data[i].client_fd == -1)
+		if (players[i].client_fd == -1)
 			continue;
-		if (player_data[i].client_loading)
+		if (players[i].client_loading)
 			continue;
 		// Filter for players that have this chest open
-		if (memcmp(player_data[i].craft_items, &storage_ptr, sizeof(storage_ptr)) != 0)
+		if (memcmp(players[i].craft_items, &storage_ptr, sizeof(storage_ptr)) != 0)
 			continue;
 		// Send slot update packet
-		sc_setContainerSlot(player_data[i].client_fd, 2, slot, count, item);
+		sc_setContainerSlot(players[i].client_fd, 2, slot, count, item);
 	}
 
 	if (SYNC_WORLD_TO_DISK && DISK_SYNC_BLOCKS_ON_INTERVAL)

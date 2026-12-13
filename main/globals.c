@@ -1,11 +1,6 @@
 #include <stdio.h>
 #include <stdint.h>
-#ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#else
 #include <arpa/inet.h>
-#endif
 #include <unistd.h>
 
 #include "globals.h"
@@ -44,7 +39,8 @@ uint16_t client_count;
 BlockChange block_changes[MAX_BLOCK_CHANGES];
 int	    block_changes_count = 0;
 
-PlayerData player_data[MAX_PLAYERS];
+PlayerData players[MAX_PLAYERS];
+// TODO why do we need this? player_data.uuid == 0 will surfice, no?
 int	   player_data_count = 0;
 
 MobData mob_data[MAX_MOBS];
