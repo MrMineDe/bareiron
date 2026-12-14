@@ -54,25 +54,25 @@ int getClientIndex(const int client_fd)
 }
 
 // Restores player data to initial state (fresh spawn)
-void resetPlayerData(PlayerData *const player)
+void resetPlayerData(uint8_t pi)
 {
-	player->health	   = 20;
-	player->hunger	   = 20;
-	player->saturation = 2500;
-	player->x	   = 8;
-	player->z	   = 8;
-	player->y	   = 80;
-	player->not_spawned = true;
-	player->grounded_y = 0;
+	players[pi].health	   = 20;
+	players[pi].hunger	   = 20;
+	players[pi].saturation = 2500;
+	players[pi].x	   = 8;
+	players[pi].z	   = 8;
+	players[pi].y	   = 80;
+	players[pi].not_spawned = true;
+	players[pi].grounded_y = 0;
 	for (int i = 0; i < 41; i++) {
-		player->inventory_items[i] = 0;
-		player->inventory_count[i] = 0;
+		players[pi].inventory_items[i] = 0;
+		players[pi].inventory_count[i] = 0;
 	}
 	for (int i = 0; i < 9; i++) {
-		player->craft_items[i] = 0;
-		player->craft_count[i] = 0;
+		players[pi].craft_items[i] = 0;
+		players[pi].craft_count[i] = 0;
 	}
-	player->craft_items_lock = false;
+	players[pi].craft_items_lock = false;
 }
 
 // Assigns the given data to a player_data entry
@@ -143,12 +143,11 @@ bool getPlayerData(const int client_fd, PlayerData **const output)
 	return EXIT_FAILURE;
 }
 
-// Returns the player with the given name, or NULL if not found
-// TODO use index, not pointers
-PlayerData *getPlayerByName(const int start_offset, const int end_offset, uint8_t *const buffer)
+// Returns the player with the given name, or PI_NOT_IN_USE if not found
+uint8_t getPlayerByName(const int start_offset, const int end_offset, uint8_t *const buffer)
 {
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (players[i].client_fd == -1)
+		if (players[i].fd == FD_NOT_IN_USE)
 			continue;
 		int j;
 		for (j = start_offset; j < end_offset && j < 256 && buffer[j] != ' '; j++) {
@@ -156,10 +155,10 @@ PlayerData *getPlayerByName(const int start_offset, const int end_offset, uint8_
 				break;
 		}
 		if ((j == end_offset || buffer[j] == ' ') && j < 256) {
-			return &players[i];
+			return i;
 		}
 	}
-	return NULL;
+	return PI_NOT_IN_USE;
 }
 
 // Marks a client as disconnected and cleans up player data
@@ -201,29 +200,29 @@ void handlePlayerDisconnect(const int client_fd)
 }
 
 // Marks a client as connected and broadcasts their data to other players
-void handlePlayerJoin(PlayerData *const player)
+void handlePlayerJoin(const uint8_t pi)
 {
 	// Prepare join message for broadcast
-	uint8_t player_name_len = strlen(player->name);
-	strcpy((char *)recv_buffer, player->name);
+	uint8_t player_name_len = strlen(players[pi].name);
+	strcpy((char *)recv_buffer, players[pi].name);
 	strcpy((char *)recv_buffer + player_name_len, " joined the game");
 
 	// Inform other clients (and the joining client) of the player's name and entity
 	for (int i = 0; i < MAX_PLAYERS; i++) {
 		bool disconnected = false;
-		disconnected |= sc_systemChat(players[i].client_fd, (char *)recv_buffer, 16 + player_name_len);
-		disconnected |= sc_playerInfoUpdateAddPlayer(players[i].client_fd, *player);
-		if (players[i].client_fd != player->client_fd) {
-			disconnected |= sc_spawnEntityPlayer(players[i].client_fd, *player);
+		disconnected |= sc_systemChat(i, (char *)recv_buffer, 16 + player_name_len);
+		disconnected |= sc_playerInfoUpdateAddPlayer(i, *player);
+		if (players[i].client_fd != players[pi].client_fd) {
+			disconnected |= sc_spawnEntityPlayer(i, pi);
 		}
 
 		if (disconnected)
-			disconnectClient(&players[i].client_fd, 0);
+			disconnectClient(i, 0);
 	}
 
 	// Clear "client loading" flag and fallback timer
-	player->client_loading = false;
-	player->flagval_16 = 0;
+	players[pi].client_loading = false;
+	players[pi].flagval_16 = 0;
 }
 
 void disconnectClient(uint8_t const pi, const int cause)
@@ -328,7 +327,7 @@ uint8_t clientSlotToServerSlot(const int window_id, const uint8_t slot)
 	return 255;
 }
 
-int givePlayerItem(PlayerData *const player, const uint16_t item, const uint8_t count)
+int givePlayerItem(const uint8_t pi, const uint16_t item, const uint8_t count)
 {
 	if (item == 0 || count == 0)
 		return 0;
@@ -337,8 +336,8 @@ int givePlayerItem(PlayerData *const player, const uint16_t item, const uint8_t 
 	const uint8_t stack_size = getItemStackSize(item);
 
 	for (int i = 0; i < 41; i++) {
-		if (player->inventory_items[i] == item &&
-		    player->inventory_count[i] <= stack_size - count) {
+		if (players[pi].inventory_items[i] == item &&
+		    players[pi].inventory_count[i] <= stack_size - count) {
 			slot = i;
 			break;
 		}
@@ -346,7 +345,7 @@ int givePlayerItem(PlayerData *const player, const uint16_t item, const uint8_t 
 
 	if (slot == 255) {
 		for (int i = 0; i < 41; i++) {
-			if (player->inventory_count[i] == 0) {
+			if (players[pi].inventory_count[i] == 0) {
 				slot = i;
 				break;
 			}
@@ -357,100 +356,100 @@ int givePlayerItem(PlayerData *const player, const uint16_t item, const uint8_t 
 	if (slot >= 36)
 		return 1;
 
-	player->inventory_items[slot] = item;
-	player->inventory_count[slot] += count;
-	sc_setContainerSlot(player->client_fd, 0, serverSlotToClientSlot(0, slot),
-			    player->inventory_count[slot], item);
+	players[pi].inventory_items[slot] = item;
+	players[pi].inventory_count[slot] += count;
+	sc_setContainerSlot(pi, 0, serverSlotToClientSlot(0, slot),
+			    players[pi].inventory_count[slot], item);
 
 	return 0;
 }
 
 // Sends the full sequence for spawning the player to the client
-void spawnPlayer(PlayerData *const player)
+void spawnPlayer(const uint8_t pi)
 {
 	// Player spawn coordinates, initialized to placeholders
 	float spawn_x = 8.5f, spawn_y = 80.0f, spawn_z = 8.5f;
 	float spawn_yaw = 0.0f, spawn_pitch = 0.0f;
 
-	if (player->not_spawned) { // Is this a new player?
+	if (players[pi].not_spawned) { // Is this a new player?
 		// Determine spawning Y coordinate based on terrain height
 		spawn_y	  = getHeightAt(8, 8) + 1;
-		player->y = spawn_y;
-		player->not_spawned = false;
+		players[pi].y = spawn_y;
+		players[pi].not_spawned = false;
 	} else { // Not a new player
 		// Calculate spawn position from player data
-		spawn_x	    = (float)player->x + 0.5;
-		spawn_y	    = player->y;
-		spawn_z	    = (float)player->z + 0.5;
-		spawn_yaw   = player->yaw * 180 / 127;
-		spawn_pitch = player->pitch * 90 / 127;
+		spawn_x	    = (float)players[pi].x + 0.5;
+		spawn_y	    = players[pi].y;
+		spawn_z	    = (float)players[pi].z + 0.5;
+		spawn_yaw   = players[pi].yaw * 180 / 127;
+		spawn_pitch = players[pi].pitch * 90 / 127;
 	}
 
 	// Teleport player to spawn coordinates (first pass)
-	sc_synchronizePlayerPosition(player->client_fd, spawn_x, spawn_y, spawn_z, spawn_yaw,
+	sc_synchronizePlayerPosition(pi, spawn_x, spawn_y, spawn_z, spawn_yaw,
 				     spawn_pitch);
 
 	task_yield(); // Check task timer between packets
 
 	// Clear crafting grid residue, unlock craft_items
 	for (int i = 0; i < 9; i++) {
-		player->craft_items[i] = 0;
-		player->craft_count[i] = 0;
+		players[pi].craft_items[i] = 0;
+		players[pi].craft_count[i] = 0;
 	}
-	player->craft_items_lock = false;
+	players[pi].craft_items_lock = false;
 
 	// Sync client inventory and hotbar
 	for (uint8_t i = 0; i < 41; i++) {
-		sc_setContainerSlot(player->client_fd, 0, serverSlotToClientSlot(0, i),
-				    player->inventory_count[i], player->inventory_items[i]);
+		sc_setContainerSlot(pi, 0, serverSlotToClientSlot(0, i),
+				    players[pi].inventory_count[i], players[pi].inventory_items[i]);
 	}
-	sc_setHeldItem(player->client_fd, player->hotbar);
+	sc_setHeldItem(pi, player->hotbar);
 	// Sync client health and hunger
-	sc_setHealth(player->client_fd, player->health, player->hunger, player->saturation);
+	sc_setHealth(pi, player->health, player->hunger, player->saturation);
 	// Sync client clock time
-	sc_updateTime(player->client_fd, world_time);
+	sc_updateTime(pi, world_time);
 
 	if (ENABLE_PLAYER_FLIGHT && GAMEMODE != GAMEMODE_CREATIVE && GAMEMODE != GAMEMODE_SPECTATOR) {
 		// Give the player flight (for testing)
-		sc_playerAbilities(player->client_fd, 0x04);
+		sc_playerAbilities(pi, 0x04);
 	}
 
 	// Calculate player's chunk coordinates
-	const short _x = div_floor(player->x, 16), _z = div_floor(player->z, 16);
+	const short _x = div_floor(players[pi].x, 16), _z = div_floor(players[pi].z, 16);
 
 	// Indicate that we're about to send chunk data
-	sc_setDefaultSpawnPosition(player->client_fd, 8, 80, 8);
-	sc_startWaitingForChunks(player->client_fd);
-	sc_setCenterChunk(player->client_fd, _x, _z);
+	sc_setDefaultSpawnPosition(pi, 8, 80, 8);
+	sc_startWaitingForChunks(pi);
+	sc_setCenterChunk(pi, _x, _z);
 
 	task_yield(); // Check task timer between packets
 
 	// Send spawn chunk first
-	sc_chunkDataAndUpdateLight(player->client_fd, _x, _z);
+	sc_chunkDataAndUpdateLight(pi, _x, _z);
 	for (int i = -VIEW_DISTANCE; i <= VIEW_DISTANCE; i++) {
 		for (int j = -VIEW_DISTANCE; j <= VIEW_DISTANCE; j++) {
 			if (i == 0 && j == 0)
 				continue;
-			sc_chunkDataAndUpdateLight(player->client_fd, _x + i, _z + j);
+			sc_chunkDataAndUpdateLight(pi, _x + i, _z + j);
 		}
 	}
 	// Re-teleport player after all chunks have been sent
-	sc_synchronizePlayerPosition(player->client_fd, spawn_x, spawn_y, spawn_z, spawn_yaw,
+	sc_synchronizePlayerPosition(pi, spawn_x, spawn_y, spawn_z, spawn_yaw,
 				     spawn_pitch);
 
 	task_yield(); // Check task timer between packets
 }
 
 // Broadcasts a player's entity metadata (sneak/sprint state) to other players
-void broadcastPlayerMetadata(PlayerData *const player)
+void broadcastPlayerMetadata(const uint8_t pi)
 {
 	uint8_t entity_bit_mask = 0;
-	if (player->sneaking)
+	if (players[pi].sneaking)
 		entity_bit_mask |= 0x02;
-	if (player->sprinting)
+	if (players[pi].sprinting)
 		entity_bit_mask |= 0x08;
 
-	const int pose = player->sneaking ? 5 : 0;
+	const int pose = players[pi].sneaking ? 5 : 0;
 
 	const EntityData metadata[] = { {
 					  0, // Index (Entity Bit Mask)
@@ -464,23 +463,20 @@ void broadcastPlayerMetadata(PlayerData *const player)
 				  } };
 
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		const PlayerData *const other_player = &players[i];
-		const int	    client_fd	 = other_player->client_fd;
-
-		if (client_fd == -1)
+		if (pi == i)
 			continue;
-		if (client_fd == player->client_fd)
+		if (players[i].fd == FD_NOT_IN_USE)
 			continue;
-		if (other_player->client_loading)
+		if (players[i].client_loading)
 			continue;
 
-		sc_setEntityMetadata(client_fd, player->client_fd, metadata, 2);
+		sc_setEntityMetadata(pi, players[i].fd, metadata, 2);
 	}
 }
 
 // Sends a mob's entity metadata to the given player.
-// If client_fd is -1, broadcasts to all player
-void broadcastMobMetadata(int client_fd, const int entity_id)
+// If pi is PI_NOT_IN_USE, broadcasts to all player
+void broadcastMobMetadata(const uint8_t pi, const int entity_id)
 {
 	const int mob_index = -entity_id - 2;
 	if (mob_index < 0 || mob_index >= MAX_MOBS)
@@ -495,7 +491,7 @@ void broadcastMobMetadata(int client_fd, const int entity_id)
 		if (!mob->sheep_sheard) // Don't send metadata if sheep isn't sheared
 			return;
 
-		metadata    = malloc(sizeof *metadata);
+		metadata    = malloc(sizeof *metadata); // TODO remove this malloc wtf
 		metadata[0] = (EntityData){
 			17, // Index (Sheep Bit Mask),
 			0, // Type (Byte),
@@ -504,25 +500,21 @@ void broadcastMobMetadata(int client_fd, const int entity_id)
 		length = 1;
 
 		break;
-
 	default:
 		return;
 	}
 
-	if (client_fd == -1) {
+	if (pi == PI_NOT_IN_USE) {
 		for (int i = 0; i < MAX_PLAYERS; i++) {
-			const PlayerData *const player = &players[i];
-			client_fd	   = player->client_fd;
-
 			if (client_fd == -1)
 				continue;
-			if (player->client_loading)
+			if (players[i].client_loading)
 				continue;
 
-			sc_setEntityMetadata(client_fd, entity_id, metadata, length);
+			sc_setEntityMetadata(players[i].fd, entity_id, metadata, length);
 		}
 	} else {
-		sc_setEntityMetadata(client_fd, entity_id, metadata, length);
+		sc_setEntityMetadata(pi, entity_id, metadata, length);
 	}
 
 	free(metadata);
@@ -759,9 +751,9 @@ uint16_t getMiningResult(const uint16_t held_item, const uint8_t block)
 
 // Rolls a random number to determine whether the player's tool should break
 // TODO consider store durability
-void bumpToolDurability(PlayerData *const player)
+void bumpToolDurability(const uint8_t pi)
 {
-	uint16_t held_item = player->inventory_items[player->hotbar];
+	const uint16_t held_item = players[pi].inventory_items[players[pi].hotbar];
 
 	// In order to avoid storing durability data, items break randomly with
 	// the probability weighted based on vanilla durability.
@@ -785,18 +777,18 @@ void bumpToolDurability(PlayerData *const player)
 	      held_item == I_netherite_shovel) &&
 	     r < 2114705) ||
 	    (held_item == I_shears && r < 18046081)) {
-		player->inventory_items[player->hotbar] = 0;
-		player->inventory_count[player->hotbar] = 0;
-		sc_entityEvent(player->client_fd, player->client_fd, 47);
-		sc_setContainerSlot(player->client_fd, 0, serverSlotToClientSlot(0, player->hotbar),
+		players[pi].inventory_items[players[pi].hotbar] = 0;
+		players[pi].inventory_count[players[pi].hotbar] = 0;
+		sc_entityEvent(pi, players[pi].client_fd, 47);
+		sc_setContainerSlot(pi, 0, serverSlotToClientSlot(0, players[pi].hotbar),
 				    0, 0);
 	}
 }
 
 // Checks whether the given block would be mined instantly with the held tool
-bool isInstantlyMined(const PlayerData *const player, const uint8_t block)
+bool isInstantlyMined(const uint8_t pi, const uint8_t block)
 {
-	const uint16_t held_item = player->inventory_items[player->hotbar];
+	const uint16_t held_item = players[pi].inventory_items[players[pi].hotbar];
 
 	if (block == B_snow || block == B_snow_block)
 		return (held_item == I_stone_shovel || held_item == I_iron_shovel ||
@@ -1172,54 +1164,55 @@ void checkFluidUpdate(const short x, const uint8_t y, const short z, const uint8
 }
 
 // Plays the item pickup animation with the given item at the given coordinates
-void playPickupAnimation(const PlayerData *const player, const uint16_t item, const double x, const double y, const double z)
+void playPickupAnimation(const uint8_t pi, const uint16_t item, const double x, const double y, const double z)
 {
+	constexpr int decoy_entity_id = -1;
 	// Spawn a new item entity at the input coordinates
 	// ID -1 is safe, as elsewhere it's reserved as a placeholder
 	// The player's name is used as the UUID as it's cheap and unique enough
-	sc_spawnEntity(player->client_fd, -1, (uint8_t *)player->name, E_item, x + 0.5, y + 0.5,
+	sc_spawnEntity(pi, decoy_entity_id, (uint8_t *)players[pi].name, E_item, x + 0.5, y + 0.5,
 		       z + 0.5, 0, 0);
 
 	// Write a Set Entity Metadata packet for the item
 	// There's no packets.c entry for this, as it's not cheaply generalizable
-	writeVarInt(player->client_fd, 12 + sizeVarInt(item));
-	writeByte(player->client_fd, 0x5C);
-	writeVarInt(player->client_fd, -1);
+	writeVarInt(pi, 12 + sizeVarInt(item));
+	writeByte(pi, 0x5C);
+	writeVarInt(pi, decoy_entity_id);
 
 	// Describe slot data array entry
-	writeByte(player->client_fd, 8);
-	writeByte(player->client_fd, 7);
+	writeByte(pi, 8);
+	writeByte(pi, 7);
 	// Send slot data
-	writeByte(player->client_fd, 1);
-	writeVarInt(player->client_fd, item);
-	writeByte(player->client_fd, 0);
-	writeByte(player->client_fd, 0);
+	writeByte(pi, 1);
+	writeVarInt(pi, item);
+	writeByte(pi, 0);
+	writeByte(pi, 0);
 	// Terminate entity metadata array
-	writeByte(player->client_fd, 0xFF);
+	writeByte(pi, 0xFF);
 
 	// Send the Pickup Item packet targeting this entity
-	sc_pickupItem(player->client_fd, -1, player->client_fd, 1);
+	sc_pickupItem(pi, decoy_entity_id, players[pi].client_fd, 1);
 
 	// Remove the item entity from the client right away
-	sc_removeEntity(player->client_fd, -1);
+	sc_removeEntity(pi, decoy_entity_id);
 }
 
 // TODO enum the actions ;)
-void handlePlayerAction(PlayerData *const player, const int action, const short x, const short y, const short z)
+void handlePlayerAction(const uint8_t pi, const int action, const short x, const short y, const short z)
 {
 	// Re-sync slot when player drops an item
 	if (action == 3 || action == 4) {
-		sc_setContainerSlot(player->client_fd, 0, serverSlotToClientSlot(0, player->hotbar),
-				    player->inventory_count[player->hotbar],
-				    player->inventory_items[player->hotbar]);
+		sc_setContainerSlot(players[pi].client_fd, 0, serverSlotToClientSlot(0, players[pi].hotbar),
+				    players[pi].inventory_count[players[pi].hotbar],
+				    players[pi].inventory_items[players[pi].hotbar]);
 		return;
 	}
 
 	// "Finish eating" action, called any time eating stops
 	if (action == 5) {
 		// Reset eating timer and clear eating flag
-		player->flagval_16 = 0;
-		player->eating = false;
+		players[pi].flagval_16 = 0;
+		players[pi].eating = false;
 	}
 
 	// Ignore further actions not pertaining to mining blocks
@@ -1243,14 +1236,14 @@ void handlePlayerAction(PlayerData *const player, const int action, const short 
 	if (makeBlockChange(x, y, z, 0))
 		return;
 
-	const uint16_t held_item = player->inventory_items[player->hotbar];
+	const uint16_t held_item = players[pi].inventory_items[players[pi].hotbar];
 	const uint16_t item	   = getMiningResult(held_item, block);
-	bumpToolDurability(player);
+	bumpToolDurability(pi);
 
 	if (item) {
 		if (ENABLE_PICKUP_ANIMATION)
-			playPickupAnimation(player, item, x, y, z);
-		givePlayerItem(player, item, 1);
+			playPickupAnimation(pi, item, x, y, z);
+		givePlayerItem(pi, item, 1);
 	}
 
 	// Update nearby fluids
@@ -1272,7 +1265,7 @@ void handlePlayerAction(PlayerData *const player, const int action, const short 
 		// Check for item drops *without a tool*
 		const uint16_t item = getMiningResult(0, block_above);
 		if (item)
-			givePlayerItem(player, item, 1);
+			givePlayerItem(pi, item, 1);
 		// Select the next block in the column
 		y_offset++;
 		block_above = getBlockAt(x, y + y_offset, z);
@@ -1504,12 +1497,8 @@ void spawnMob(const enum Entity type, const short x, const uint8_t y, const shor
 	}
 }
 
-void interactEntity(const int entity_id, const int interactor_id)
+void interactEntity(const int entity_id, const int pi)
 {
-	PlayerData *player;
-	if (getPlayerData(interactor_id, &player))
-		return;
-
 	const int mob_index = -entity_id - 2;
 	if (mob_index < 0 || mob_index >= MAX_MOBS)
 		return;
@@ -1517,7 +1506,7 @@ void interactEntity(const int entity_id, const int interactor_id)
 
 	switch (mob->type) {
 	case E_sheep: // Sheep
-		if (player->inventory_items[player->hotbar] != I_shears)
+		if (players[pi].inventory_items[players[pi].hotbar] != I_shears)
 			return;
 
 		if (mob->sheep_sheard) // Check if sheep has already been sheared
@@ -1528,24 +1517,21 @@ void interactEntity(const int entity_id, const int interactor_id)
 		bumpToolDurability(player);
 
 		if (ENABLE_PICKUP_ANIMATION)
-			playPickupAnimation(player, I_white_wool, mob->x, mob->y, mob->z);
+			playPickupAnimation(pi, I_white_wool, mob->x, mob->y, mob->z);
 
 		const uint8_t item_count = 1 + (fast_rand() & 1); // 1-2
-		givePlayerItem(player, I_white_wool, item_count);
+		givePlayerItem(pi, I_white_wool, item_count);
 
 		for (int i = 0; i < MAX_PLAYERS; i++) {
-			const PlayerData *const player    = &players[i];
-			const int	    client_fd = player->client_fd;
-
-			if (client_fd == -1)
+			if (players[i].fd == FD_NOT_IN_USE)
 				continue;
-			if (player->client_loading)
+			if (players[i].client_loading)
 				continue;
 
-			sc_entityAnimation(client_fd, interactor_id, 0);
+			sc_entityAnimation(i, players[pi].fd, 0);
 		}
 
-		broadcastMobMetadata(-1, entity_id);
+		broadcastMobMetadata(PI_NOT_IN_USE, entity_id);
 
 		break;
 	case E_acacia_boat: [[fallthrough]];
@@ -2206,11 +2192,13 @@ void handleServerTick(const int64_t time_since_last_tick)
 
 // Broadcasts a chest slot update to all clients who have that chest open,
 // except for the client who initiated the update.
-void broadcastChestUpdate(const int origin_fd, const uint8_t *const storage_ptr, const uint16_t item, const uint8_t count,
+void broadcastChestUpdate(const uint8_t orig_pi, const uint8_t *const storage_ptr, const uint16_t item, const uint8_t count,
 			  const uint8_t slot)
 {
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (players[i].client_fd == -1)
+		// TODO NOW test if this is needed or not...
+		// if (orig_pi == i) continue;
+		if (players[i].fd == FD_NOT_IN_USE)
 			continue;
 		if (players[i].client_loading)
 			continue;
@@ -2218,23 +2206,23 @@ void broadcastChestUpdate(const int origin_fd, const uint8_t *const storage_ptr,
 		if (memcmp(players[i].craft_items, &storage_ptr, sizeof(storage_ptr)) != 0)
 			continue;
 		// Send slot update packet
-		sc_setContainerSlot(players[i].client_fd, 2, slot, count, item);
+		sc_setContainerSlot(players[i].fd , 2, slot, count, item);
 	}
 
 	if (SYNC_WORLD_TO_DISK && DISK_SYNC_BLOCKS_ON_INTERVAL)
 		writeChestChangesToDisk(storage_ptr, slot);
 }
 
-ssize_t writeEntityData(const int client_fd, const EntityData *const data)
+ssize_t writeEntityData(const uint8_t pi, const EntityData *const data)
 {
-	writeByte(client_fd, data->index);
-	writeVarInt(client_fd, data->type);
+	writeByte(pi, data->index);
+	writeVarInt(pi, data->type);
 
 	switch (data->type) {
 	case 0: // Byte
-		return writeByte(client_fd, data->value.byte);
+		return writeByte(pi, data->value.byte);
 	case 21: // Pose
-		writeVarInt(client_fd, data->value.pose);
+		writeVarInt(pi, data->value.pose);
 		return 0;
 
 	default:

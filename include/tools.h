@@ -17,27 +17,27 @@ static inline int div_floor(int a, int b)
 extern uint64_t total_bytes_received;
 ssize_t		recv_all(uint8_t pi, void *buf, size_t n, bool require_first);
 ssize_t		send_all(uint8_t pi, const void *buf, ssize_t len);
-void		discard_all(int client_fd, size_t remaining, uint8_t require_first);
+void		discard_all(uint8_t pi, size_t remaining, uint8_t require_first);
 
 ssize_t writeByte(uint8_t pi, uint8_t byte);
-ssize_t writeUint16(int client_fd, uint16_t num);
-ssize_t writeUint32(int client_fd, uint32_t num);
+ssize_t writeUint16(uint8_t pi, uint16_t num);
+ssize_t writeUint32(uint8_t pi, uint32_t num);
 ssize_t writeUint64(uint8_t pi, uint64_t num);
-ssize_t writeFloat(int client_fd, float num);
-ssize_t writeDouble(int client_fd, double num);
+ssize_t writeFloat(uint8_t pi, float num);
+ssize_t writeDouble(uint8_t pi, double num);
 
 uint8_t	 readByte(uint8_t pi);
 uint16_t readUint16(uint8_t pi);
-int16_t	 readInt16(int client_fd);
-uint32_t readUint32(int client_fd);
+int16_t	 readInt16(uint8_t pi);
+uint32_t readUint32(uint8_t pi);
 uint64_t readUint64(uint8_t pi);
-int64_t	 readInt64(int client_fd);
-float	 readFloat(int client_fd);
-double	 readDouble(int client_fd);
+int64_t	 readInt64(uint8_t pi);
+float	 readFloat(uint8_t pi);
+double	 readDouble(uint8_t pi);
 
 ssize_t readLengthPrefixedData(uint8_t pi);
 void	readString(uint8_t pi);
-void	readStringN(int client_fd, uint32_t max_length);
+void	readStringN(uint8_t pi, uint32_t max_length);
 
 uint32_t fast_rand();
 uint64_t splitmix64(uint64_t state);

@@ -129,11 +129,11 @@ ssize_t send_all(uint8_t const pi, const void *const buf, const ssize_t len)
 	return sent;
 }
 
-void discard_all(const int client_fd, size_t remaining, uint8_t require_first)
+void discard_all(const uint8_t pi, size_t remaining, uint8_t require_first)
 {
 	while (remaining > 0) {
 		const size_t	recv_n	 = remaining > MAX_RECV_BUF_LEN ? MAX_RECV_BUF_LEN : remaining;
-		const ssize_t received = recv_all(client_fd, recv_buffer, recv_n, require_first);
+		const ssize_t received = recv_all(pi, recv_buffer, recv_n, require_first);
 		if (received < 0)
 			return;
 		if (received > remaining)
@@ -147,34 +147,34 @@ ssize_t writeByte(uint8_t pi, const uint8_t byte)
 {
 	return send_all(pi, &byte, 1);
 }
-ssize_t writeUint16(int client_fd, const uint16_t num)
+ssize_t writeUint16(uint8_t pi, const uint16_t num)
 {
 	const uint16_t be = htons(num);
-	return send_all(&client_fd, &be, sizeof(be));
+	return send_all(pi, &be, sizeof(be));
 }
-ssize_t writeUint32(int client_fd, const uint32_t num)
+ssize_t writeUint32(uint8_t pi, const uint32_t num)
 {
 	const uint32_t be = htonl(num);
-	return send_all(&client_fd, &be, sizeof(be));
+	return send_all(pi, &be, sizeof(be));
 }
 ssize_t writeUint64(const uint8_t pi, const uint64_t num)
 {
 	const uint64_t be = htonll(num);
 	return send_all(pi, &be, sizeof(be));
 }
-ssize_t writeFloat(int client_fd, const float num)
+ssize_t writeFloat(uint8_t pi, const float num)
 {
 	uint32_t bits;
 	memcpy(&bits, &num, sizeof(bits));
 	bits = htonl(bits);
-	return send_all(&client_fd, &bits, sizeof(bits));
+	return send_all(pi, &bits, sizeof(bits));
 }
-ssize_t writeDouble(int client_fd, const double num)
+ssize_t writeDouble(uint8_t pi, const double num)
 {
 	uint64_t bits;
 	memcpy(&bits, &num, sizeof(bits));
 	bits = htonll(bits);
-	return send_all(&client_fd, &bits, sizeof(bits));
+	return send_all(pi, &bits, sizeof(bits));
 }
 
 uint8_t readByte(const uint8_t pi)
@@ -187,14 +187,14 @@ uint16_t readUint16(const uint8_t pi)
 	recv_count = recv_all(pi, recv_buffer, 2, false);
 	return ((uint16_t)recv_buffer[0] << 8) | recv_buffer[1];
 }
-int16_t readInt16(const int client_fd)
+int16_t readInt16(const uint8_t pi)
 {
-	recv_count = recv_all(client_fd, recv_buffer, 2, false);
+	recv_count = recv_all(pi, recv_buffer, 2, false);
 	return ((int16_t)recv_buffer[0] << 8) | (int16_t)recv_buffer[1];
 }
-uint32_t readUint32(const int client_fd)
+uint32_t readUint32(const uint8_t pi)
 {
-	recv_count = recv_all(client_fd, recv_buffer, 4, false);
+	recv_count = recv_all(pi, recv_buffer, 4, false);
 	return ((uint32_t)recv_buffer[0] << 24) | ((uint32_t)recv_buffer[1] << 16) |
 	       ((uint32_t)recv_buffer[2] << 8) | ((uint32_t)recv_buffer[3]);
 }
@@ -206,24 +206,24 @@ uint64_t readUint64(const uint8_t pi)
 	       ((uint64_t)recv_buffer[4] << 24) | ((uint64_t)recv_buffer[5] << 16) |
 	       ((uint64_t)recv_buffer[6] << 8) | ((uint64_t)recv_buffer[7]);
 }
-int64_t readInt64(const int client_fd)
+int64_t readInt64(const uint8_t pi)
 {
-	recv_count = recv_all(client_fd, recv_buffer, 8, false);
+	recv_count = recv_all(pi, recv_buffer, 8, false);
 	return ((int64_t)recv_buffer[0] << 56) | ((int64_t)recv_buffer[1] << 48) |
 	       ((int64_t)recv_buffer[2] << 40) | ((int64_t)recv_buffer[3] << 32) |
 	       ((int64_t)recv_buffer[4] << 24) | ((int64_t)recv_buffer[5] << 16) |
 	       ((int64_t)recv_buffer[6] << 8) | ((int64_t)recv_buffer[7]);
 }
-float readFloat(const int client_fd)
+float readFloat(const uint8_t pi)
 {
-	const uint32_t bytes = readUint32(client_fd);
+	const uint32_t bytes = readUint32(pi);
 	float	 output;
 	memcpy(&output, &bytes, sizeof(output));
 	return output;
 }
-double readDouble(const int client_fd)
+double readDouble(const uint8_t pi)
 {
-	const uint64_t bytes = readUint64(client_fd);
+	const uint64_t bytes = readUint64(pi);
 	double	 output;
 	memcpy(&output, &bytes, sizeof(output));
 	return output;
@@ -249,26 +249,26 @@ void readString(const uint8_t pi)
 	recv_buffer[recv_count] = '\0';
 }
 // Reads a networked string of up to N bytes into recv_buffer
-void readStringN(const int client_fd, const uint32_t max_length)
+void readStringN(const uint8_t pi, const uint32_t max_length)
 {
 	// Forward to readString if max length is invalid
 	if (max_length >= MAX_RECV_BUF_LEN) {
-		readString(client_fd);
+		readString(pi);
 		return;
 	}
 	// Attempt to read full string within maximum
-	const uint32_t length = readVarInt(client_fd);
+	const uint32_t length = readVarInt(pi);
 	if (max_length > length) {
-		recv_count		= recv_all(client_fd, recv_buffer, length, false);
+		recv_count		= recv_all(pi, recv_buffer, length, false);
 		recv_buffer[recv_count] = '\0';
 		return;
 	}
 	// Read string up to maximum, dump the rest
-	recv_count		= recv_all(client_fd, recv_buffer, max_length, false);
+	recv_count		= recv_all(pi, recv_buffer, max_length, false);
 	recv_buffer[recv_count] = '\0';
 	uint8_t dummy;
 	for (uint32_t i = max_length; i < length; i++) {
-		recv_all(client_fd, &dummy, 1, false);
+		recv_all(pi, &dummy, 1, false);
 	}
 }
 

@@ -6,10 +6,10 @@
 #include "tools.h"
 #include "crafting.h"
 
-void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uint16_t *const item)
+void getCraftingOutput(const uint8_t pi, uint8_t *const count, uint16_t *const item)
 {
 	// Exit early if craft_items has been locked
-	if (player->craft_items_lock) {
+	if (players[pi].craft_items_lock) {
 		*count = 0;
 		*item  = 0;
 		return;
@@ -18,17 +18,17 @@ void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uin
 	uint8_t i, filled = 0, first = 10;
 	bool identical = true;
 	for (i = 0; i < 9; i++) { // TODO consider make i int?
-		if (player->craft_items[i]) {
+		if (players[pi].craft_items[i]) {
 			filled++;
 			if (first == 10)
 				first = i;
-			else if (player->craft_items[i] != player->craft_items[first]) {
+			else if (players[pi].craft_items[i] != players[pi].craft_items[first]) {
 				identical = false;
 			}
 		}
 	}
 
-	const uint16_t first_item = player->craft_items[first];
+	const uint16_t first_item = players[pi].craft_items[first];
 	const uint8_t	 first_col = first % 3, first_row = first / 3;
 
 	switch (filled) {
@@ -80,12 +80,12 @@ void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uin
 	case 2:
 		switch (first_item) {
 		case I_oak_planks:
-			if (first_col != 2 && player->craft_items[first + 1] == I_oak_planks) {
+			if (first_col != 2 && players[pi].craft_items[first + 1] == I_oak_planks) {
 				*item  = I_oak_pressure_plate;
 				*count = 1;
 				return;
 			} else if (first_row != 2 &&
-				   player->craft_items[first + 3] == I_oak_planks) {
+				   players[pi].craft_items[first + 3] == I_oak_planks) {
 				*item  = I_stick;
 				*count = 4;
 				return;
@@ -93,7 +93,7 @@ void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uin
 			break;
 		case I_charcoal:
 		case I_coal:
-			if (first_row != 2 && player->craft_items[first + 3] == I_stick) {
+			if (first_row != 2 && players[pi].craft_items[first + 3] == I_stick) {
 				*item  = I_torch;
 				*count = 4;
 				return;
@@ -101,9 +101,9 @@ void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uin
 			break;
 		case I_iron_ingot:
 			if ((first_row != 2 && first_col != 2 &&
-			     player->craft_items[first + 4] == I_iron_ingot) ||
+			     players[pi].craft_items[first + 4] == I_iron_ingot) ||
 			    (first_row != 2 && first_col != 0 &&
-			     player->craft_items[first + 2] == I_iron_ingot)) {
+			     players[pi].craft_items[first + 2] == I_iron_ingot)) {
 				*item  = I_shears;
 				*count = 1;
 				return;
@@ -122,8 +122,8 @@ void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uin
 		case I_stone:
 		case I_snow_block:
 			// Slab recipes
-			if (first_col == 0 && player->craft_items[first + 1] == first_item &&
-			    player->craft_items[first + 2] == first_item) {
+			if (first_col == 0 && players[pi].craft_items[first + 1] == first_item &&
+			    players[pi].craft_items[first + 2] == first_item) {
 				if (first_item == I_oak_planks)
 					*item = I_oak_slab;
 				else if (first_item == I_cobblestone)
@@ -141,8 +141,8 @@ void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uin
 		case I_diamond:
 		case I_netherite_ingot:
 			// Shovel recipes
-			if (first_row == 0 && player->craft_items[first + 3] == I_stick &&
-			    player->craft_items[first + 6] == I_stick) {
+			if (first_row == 0 && players[pi].craft_items[first + 3] == I_stick &&
+			    players[pi].craft_items[first + 6] == I_stick) {
 				if (first_item == I_oak_planks)
 					*item = I_wooden_shovel;
 				else if (first_item == I_cobblestone)
@@ -159,8 +159,8 @@ void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uin
 				return;
 			}
 			// Sword recipes
-			if (first_row == 0 && player->craft_items[first + 3] == first_item &&
-			    player->craft_items[first + 6] == I_stick) {
+			if (first_row == 0 && players[pi].craft_items[first + 3] == first_item &&
+			    players[pi].craft_items[first + 6] == I_stick) {
 				if (first_item == I_oak_planks)
 					*item = I_wooden_sword;
 				else if (first_item == I_cobblestone)
@@ -190,9 +190,9 @@ void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uin
 		case I_snowball:
 			// Uniform 2x2 shaped recipes
 			if (first_col != 2 && first_row != 2 &&
-			    player->craft_items[first + 1] == first_item &&
-			    player->craft_items[first + 3] == first_item &&
-			    player->craft_items[first + 4] == first_item) {
+			    players[pi].craft_items[first + 1] == first_item &&
+			    players[pi].craft_items[first + 3] == first_item &&
+			    players[pi].craft_items[first + 4] == first_item) {
 				if (first_item == I_oak_planks) {
 					*item  = I_crafting_table;
 					*count = 1;
@@ -213,9 +213,9 @@ void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uin
 		case I_diamond:
 		case I_netherite_ingot:
 			if (first_col == 0 && first_row < 2 &&
-			    player->craft_items[first + 2] == first_item &&
-			    player->craft_items[first + 3] == first_item &&
-			    player->craft_items[first + 5] == first_item) {
+			    players[pi].craft_items[first + 2] == first_item &&
+			    players[pi].craft_items[first + 3] == first_item &&
+			    players[pi].craft_items[first + 5] == first_item) {
 				if (first_item == I_leather)
 					*item = I_leather_boots;
 				else if (first_item == I_iron_ingot)
@@ -245,10 +245,10 @@ void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uin
 		case I_diamond:
 		case I_netherite_ingot:
 			// Pickaxe recipes
-			if (first == 0 && player->craft_items[first + 1] == first_item &&
-			    player->craft_items[first + 2] == first_item &&
-			    player->craft_items[first + 4] == I_stick &&
-			    player->craft_items[first + 7] == I_stick) {
+			if (first == 0 && players[pi].craft_items[first + 1] == first_item &&
+			    players[pi].craft_items[first + 2] == first_item &&
+			    players[pi].craft_items[first + 4] == I_stick &&
+			    players[pi].craft_items[first + 7] == I_stick) {
 				if (first_item == I_oak_planks)
 					*item = I_wooden_pickaxe;
 				else if (first_item == I_cobblestone)
@@ -265,13 +265,13 @@ void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uin
 				return;
 			}
 			// Axe recipes
-			if (first < 2 && player->craft_items[first + 1] == first_item &&
-			    ((player->craft_items[first + 3] == first_item &&
-			      player->craft_items[first + 4] == I_stick &&
-			      player->craft_items[first + 7] == I_stick) ||
-			     (player->craft_items[first + 4] == first_item &&
-			      player->craft_items[first + 3] == I_stick &&
-			      player->craft_items[first + 6] == I_stick))) {
+			if (first < 2 && players[pi].craft_items[first + 1] == first_item &&
+			    ((players[pi].craft_items[first + 3] == first_item &&
+			      players[pi].craft_items[first + 4] == I_stick &&
+			      players[pi].craft_items[first + 7] == I_stick) ||
+			     (players[pi].craft_items[first + 4] == first_item &&
+			      players[pi].craft_items[first + 3] == I_stick &&
+			      players[pi].craft_items[first + 6] == I_stick))) {
 				if (first_item == I_oak_planks)
 					*item = I_wooden_axe;
 				else if (first_item == I_cobblestone)
@@ -293,10 +293,10 @@ void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uin
 		case I_leather:
 			// Helmet recipes
 			if (first_col == 0 && first_row < 2 &&
-			    player->craft_items[first + 1] == first_item &&
-			    player->craft_items[first + 2] == first_item &&
-			    player->craft_items[first + 3] == first_item &&
-			    player->craft_items[first + 5] == first_item) {
+			    players[pi].craft_items[first + 1] == first_item &&
+			    players[pi].craft_items[first + 2] == first_item &&
+			    players[pi].craft_items[first + 3] == first_item &&
+			    players[pi].craft_items[first + 5] == first_item) {
 				if (first_item == I_leather)
 					*item = I_leather_helmet;
 				else if (first_item == I_iron_ingot)
@@ -319,7 +319,7 @@ void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uin
 
 	case 7:
 		// Legging recipes
-		if (identical && player->craft_items[4] == 0 && player->craft_items[7] == 0) {
+		if (identical && players[pi].craft_items[4] == 0 && players[pi].craft_items[7] == 0) {
 			switch (first_item) {
 			case I_leather:
 				*item  = I_leather_leggings;
@@ -347,8 +347,8 @@ void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uin
 		}
 		switch (first_item) {
 		case I_oak_slab:
-			if (identical && player->craft_items[1] == 0 &&
-			    player->craft_items[4] == 0) {
+			if (identical && players[pi].craft_items[1] == 0 &&
+			    players[pi].craft_items[4] == 0) {
 				*item  = I_composter;
 				*count = 1;
 				return;
@@ -362,7 +362,7 @@ void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uin
 
 	case 8:
 		if (identical) {
-			if (player->craft_items[4] == 0) {
+			if (players[pi].craft_items[4] == 0) {
 				// Center slot clear
 				switch (first_item) {
 				case I_cobblestone:
@@ -379,7 +379,7 @@ void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uin
 				default:
 					break;
 				}
-			} else if (player->craft_items[1] == 0) {
+			} else if (players[pi].craft_items[1] == 0) {
 				// Top-middle slot clear (chestplate recipes)
 				switch (first_item) {
 				case I_leather:
@@ -455,25 +455,25 @@ void getCraftingOutput(const PlayerData *const player, uint8_t *const count, uin
 	if (*material == a && (*output_item == b || *output_item == 0)) \
 	*output_item = b
 
-void getSmeltingOutput(PlayerData *const player)
+void getSmeltingOutput(const uint8_t pi)
 {
-	uint8_t *const material_count = &player->craft_count[0];
-	uint8_t *const fuel_count	= &player->craft_count[1];
+	uint8_t *const material_count = &players[pi].craft_count[0];
+	uint8_t *const fuel_count	= &players[pi].craft_count[1];
 
 	// Don't process if we're missing material or fuel
 	if (*material_count == 0 || *fuel_count == 0)
 		return;
 
-	uint16_t *const material = &player->craft_items[0];
-	uint16_t *const fuel	   = &player->craft_items[1];
+	uint16_t *const material = &players[pi].craft_items[0];
+	uint16_t *const fuel	   = &players[pi].craft_items[1];
 
 	// Don't process if we're missing material or fuel
 	if (*material == 0 || *fuel == 0)
 		return;
 
 	// Furnace output is 3rd crafting table slot
-	uint8_t	 *const output_count = &player->craft_count[2];
-	uint16_t *const output_item  = &player->craft_items[2];
+	uint8_t	 *const output_count = &players[pi].craft_count[2];
+	uint16_t *const output_item  = &players[pi].craft_items[2];
 
 	// Determine fuel efficiency based on the type of item
 	// Since we can't represent fractions, some items use a random component
@@ -535,7 +535,7 @@ void getSmeltingOutput(PlayerData *const player)
 		*material_count = 0;
 		*material	= 0;
 	} else
-		return getSmeltingOutput(player);
+		return getSmeltingOutput(pi);
 
 	return;
 }

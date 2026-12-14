@@ -101,55 +101,55 @@ bool sc_loginSuccess(int client_fd, const uint8_t *const uuid, const char *const
 	return EXIT_SUCCESS;
 }
 
-bool cs_clientInformation(const int client_fd)
+bool cs_clientInformation(const uint8_t pi)
 {
 	int tmp;
 	printf("Received Client Information:\n");
-	readString(client_fd);
+	readString(pi);
 	if (recv_count == -1)
 		return 1;
 	printf("  Locale: %s\n", recv_buffer);
-	tmp = readByte(client_fd);
+	tmp = readByte(pi);
 	if (recv_count == -1)
 		return 1;
 	printf("  View distance: %d\n", tmp);
-	tmp = readVarInt(client_fd);
+	tmp = readVarInt(pi);
 	if (recv_count == -1)
 		return 1;
 	printf("  Chat mode: %d\n", tmp);
-	tmp = readByte(client_fd);
+	tmp = readByte(pi);
 	if (recv_count == -1)
 		return 1;
 	if (tmp)
 		printf("  Chat colors: on\n");
 	else
 		printf("  Chat colors: off\n");
-	tmp = readByte(client_fd);
+	tmp = readByte(pi);
 	if (recv_count == -1)
 		return 1;
 	printf("  Skin parts: %d\n", tmp);
-	tmp = readVarInt(client_fd);
+	tmp = readVarInt(pi);
 	if (recv_count == -1)
 		return 1;
 	if (tmp)
 		printf("  Main hand: right\n");
 	else
 		printf("  Main hand: left\n");
-	tmp = readByte(client_fd);
+	tmp = readByte(pi);
 	if (recv_count == -1)
 		return 1;
 	if (tmp)
 		printf("  Text filtering: on\n");
 	else
 		printf("  Text filtering: off\n");
-	tmp = readByte(client_fd);
+	tmp = readByte(pi);
 	if (recv_count == -1)
 		return 1;
 	if (tmp)
 		printf("  Allow listing: on\n");
 	else
 		printf("  Allow listing: off\n");
-	tmp = readVarInt(client_fd);
+	tmp = readVarInt(pi);
 	if (recv_count == -1)
 		return 1;
 	printf("  Particles: %d\n\n", tmp);
@@ -158,26 +158,26 @@ bool cs_clientInformation(const int client_fd)
 
 // S->C Clientbound Known Packs
 // TODO needed?
-bool sc_knownPacks(int client_fd)
+bool sc_knownPacks(uint8_t pi)
 {
 	printf("Sending Server's Known Packs\n\n");
 	constexpr char known_packs[] = { 0x0e, 0x01, 0x09, 0x6d, 0x69, 0x6e, 0x65, 0x63,
 			       0x72, 0x61, 0x66, 0x74, 0x04, 0x63, 0x6f, 0x72,
 			       0x65, 0x06, 0x31, 0x2e, 0x32, 0x31, 0x2e, 0x38 };
-	writeVarInt(client_fd, 24);
-	return send_all(&client_fd, &known_packs, 24) == -1;
+	writeVarInt(pi, 24);
+	return send_all(pi, &known_packs, 24) == -1;
 }
 
 // C->S Serverbound Plugin Message
-bool cs_pluginMessage(const int client_fd)
+bool cs_pluginMessage(const uint8_t pi)
 {
 	printf("Received Plugin Message:\n");
-	readString(client_fd);
+	readString(pi);
 	if (recv_count == -1)
 		return EXIT_FAILURE;
 	printf("  Channel: \"%s\"\n", recv_buffer);
 	if (strcmp((char *)recv_buffer, "minecraft:brand") == 0) {
-		readString(client_fd);
+		readString(pi);
 		if (recv_count == -1)
 			return EXIT_FAILURE;
 		printf("  Brand: \"%s\"\n", recv_buffer);
@@ -187,38 +187,33 @@ bool cs_pluginMessage(const int client_fd)
 }
 
 // TODO can this function even fail?
-bool cs_movePlayerStatusOnly(const int client_fd, const enum PacketIdPlay id) {
+bool cs_movePlayerStatusOnly(const uint8_t pi, const enum PacketIdPlay id) {
 	double	x, y, z;
 	float	yaw, pitch;
 	uint8_t on_ground;
 
 	// Read player position (and rotation)
 	if (id == PP_move_player_pos)
-		cs_setPlayerPosition(client_fd, &x, &y, &z, &on_ground);
+		cs_setPlayerPosition(pi, &x, &y, &z, &on_ground);
 	else if (id == PP_move_player_rot)
-		cs_setPlayerRotation(client_fd, &yaw, &pitch, &on_ground);
+		cs_setPlayerRotation(pi, &yaw, &pitch, &on_ground);
 	else if (id == PP_move_player_status_only)
-		cs_setPlayerMovementFlags(client_fd, &on_ground);
+		cs_setPlayerMovementFlags(pi, &on_ground);
 	else // PP_move_player_pos_rot
-		cs_setPlayerPositionAndRotation(client_fd, &x, &y, &z, &yaw, &pitch,
-						&on_ground);
+		cs_setPlayerPositionAndRotation(pi, &x, &y, &z, &yaw, &pitch, &on_ground);
 
-	PlayerData *player;
-	if (getPlayerData(client_fd, &player))
-		return EXIT_FAILURE; // TODO proper error handling here
-
-	const uint8_t block_feet = getBlockAt(player->x, player->y, player->z);
+	const uint8_t block_feet = getBlockAt(players[pi].x, players[pi].y, players[pi].z);
 	const uint8_t swimming   = block_feet >= B_water && block_feet < B_water + 8;
 
 	// Handle fall damage
 	if (on_ground) {
-		const int16_t damage = player->grounded_y - player->y - 3;
+		const int16_t damage = players[pi].grounded_y - players[pi].y - 3;
 		if (damage > 0 && (GAMEMODE == GAMEMODE_SURVIVAL || GAMEMODE == GAMEMODE_ADVENTURE) && !swimming) {
-			hurtEntity(client_fd, -1, D_fall, damage);
+			hurtEntity(pi, -1, D_fall, damage);
 		}
-		player->grounded_y = player->y;
+		players[pi].grounded_y = players[pi].y;
 	} else if (swimming) {
-		player->grounded_y = player->y;
+		players[pi].grounded_y = players[pi].y;
 	}
 
 	// Don't continue if all we got were flags
@@ -227,8 +222,8 @@ bool cs_movePlayerStatusOnly(const int client_fd, const enum PacketIdPlay id) {
 
 	// Update rotation in player data (if applicable)
 	if (id != PP_move_player_pos) {
-		player->yaw   = ((short)(yaw + 540) % 360 - 180) * 127 / 180;
-		player->pitch = pitch / 90.0f * 127.0f;
+		players[pi].yaw   = ((short)(yaw + 540) % 360 - 180) * 127 / 180;
+		players[pi].pitch = pitch / 90.0f * 127.0f;
 	}
 
 	// Whether to broadcast player position to other players
@@ -240,47 +235,43 @@ bool cs_movePlayerStatusOnly(const int client_fd, const enum PacketIdPlay id) {
 	// then we lose precision. While position is stored using integers,
 	// here the client gives us doubles and floats directly.
 	if (!BROADCAST_ALL_MOVEMENT) {
-		should_broadcast = !(player->movement_update_cooldown);
+		should_broadcast = !(players[pi].movement_update_cooldown);
 		if (should_broadcast)
-			player->movement_update_cooldown = true;
+			players[pi].movement_update_cooldown = true;
 	}
 
 	// If applicable, broadcast only every client_count-th movement update
 	if (SCALE_MOVEMENT_UPDATES_TO_PLAYER_COUNT) {
-		if (++player->packets_since_update[0] < client_count) {
+		if (++players[pi].packets_since_update[0] < client_count) {
 			should_broadcast = false;
 		} else {
 			// Note that this does not explicitly set should_broadcast to true
 			// This allows the above BROADCAST_ALL_MOVEMENT check to compound
 			// Whether that's ever favorable is up for debate
-			player->packets_since_update[0] = 0;
+			players[pi].packets_since_update[0] = 0;
 		}
 	}
 
 	if (should_broadcast) {
 		// If the packet had no rotation data, calculate it from player data
 		if (id == 0x1D) {
-			yaw   = player->yaw * 180 / 127;
-			pitch = player->pitch * 90 / 127;
+			yaw   = players[pi].yaw * 180 / 127;
+			pitch = players[pi].pitch * 90 / 127;
 		}
 		// Send current position data to all connected players
 		for (int i = 0; i < MAX_PLAYERS; i++) {
-			if (players[i].client_fd == -1)
+			if (i == pi)
+				continue;
+			if (players[i].fd == -1)
 				continue;
 			if (players[i].client_loading)
 				continue;
-			if (players[i].client_fd == client_fd)
-				continue;
 			if (id == 0x1F) {
-				sc_updateEntityRotation(players[i].client_fd,
-							client_fd, player->yaw,
-							player->pitch);
+				sc_updateEntityRotation(i, pi, players[pi].yaw, players[pi].pitch);
 			} else {
-				sc_teleportEntity(players[i].client_fd,
-						  client_fd, x, y, z, yaw, pitch);
+				sc_teleportEntity(i, pi, x, y, z, yaw, pitch);
 			}
-			sc_setHeadRotation(players[i].client_fd, client_fd,
-					   player->yaw);
+			sc_setHeadRotation(i, pi, players[pi].yaw);
 		}
 	}
 
@@ -294,14 +285,13 @@ bool cs_movePlayerStatusOnly(const int client_fd, const enum PacketIdPlay id) {
 	// simulate hunger with a timer-based system, where the timer ticks
 	// down with each position packet. The timer value itself then
 	// naturally works as a substitute for saturation.
-	if (player->saturation == 0) {
-		if (player->hunger > 0)
-			player->hunger--;
-		player->saturation = 200;
-		sc_setHealth(client_fd, player->health, player->hunger,
-			     player->saturation);
-	} else if (player->sprinting) {
-		player->saturation -= 1;
+	if (players[pi].saturation == 0) {
+		if (players[pi].hunger > 0)
+			players[pi].hunger--;
+		players[pi].saturation = 200;
+		sc_setHealth(pi, players[pi].health, players[pi].hunger, players[pi].saturation);
+	} else if (players[pi].sprinting) {
+		players[pi].saturation -= 1;
 	}
 
 	// Cast the values to short to get integer position
@@ -313,27 +303,27 @@ bool cs_movePlayerStatusOnly(const int client_fd, const enum PacketIdPlay id) {
 	// Determine the player's chunk coordinates
 	const short _x = (cx < 0 ? cx - 16 : cx) / 16, _z = (cz < 0 ? cz - 16 : cz) / 16;
 	// Calculate distance between previous and current chunk coordinates
-	short dx = _x - (player->x < 0 ? player->x - 16 : player->x) / 16;
-	short dz = _z - (player->z < 0 ? player->z - 16 : player->z) / 16;
+	short dx = _x - (players[pi].x < 0 ? players[pi].x - 16 : players[pi].x) / 16;
+	short dz = _z - (players[pi].z < 0 ? players[pi].z - 16 : players[pi].z) / 16;
 
 	// Prevent players from leaving the world
 	if (cy < 0) {
 		cy		   = 0;
-		player->grounded_y = 0;
-		sc_synchronizePlayerPosition(client_fd, cx, 0, cz,
-					     player->yaw * 180 / 127,
-					     player->pitch * 90 / 127);
+		players[pi].grounded_y = 0;
+		sc_synchronizePlayerPosition(pi, cx, 0, cz,
+					     players[pi].yaw * 180 / 127,
+					     players[pi].pitch * 90 / 127);
 	} else if (cy > 255) {
 		cy = 255;
-		sc_synchronizePlayerPosition(client_fd, cx, 255, cz,
-					     player->yaw * 180 / 127,
-					     player->pitch * 90 / 127);
+		sc_synchronizePlayerPosition(pi, cx, 255, cz,
+					     players[pi].yaw * 180 / 127,
+					     players[pi].pitch * 90 / 127);
 	}
 
 	// Update position in player data
-	player->x = cx;
-	player->y = cy;
-	player->z = cz;
+	players[pi].x = cx;
+	players[pi].y = cy;
+	players[pi].z = cz;
 
 	// Exit early if no chunk borders were crossed
 	if (dx == 0 && dz == 0)
@@ -342,7 +332,7 @@ bool cs_movePlayerStatusOnly(const int client_fd, const enum PacketIdPlay id) {
 	// Check if the player has recently been in this chunk
 	bool found = false;
 	for (int i = 0; i < VISITED_HISTORY; i++) {
-		if (player->visited_x[i] == _x && player->visited_z[i] == _z) {
+		if (players[pi].visited_x[i] == _x && players[pi].visited_z[i] == _z) {
 			found = true;
 			break;
 		}
@@ -352,11 +342,11 @@ bool cs_movePlayerStatusOnly(const int client_fd, const enum PacketIdPlay id) {
 
 	// Update player's recently visited chunks
 	for (int i = 0; i < VISITED_HISTORY - 1; i++) {
-		player->visited_x[i] = player->visited_x[i + 1];
-		player->visited_z[i] = player->visited_z[i + 1];
+		players[pi].visited_x[i] = players[pi].visited_x[i + 1];
+		players[pi].visited_z[i] = players[pi].visited_z[i + 1];
 	}
-	player->visited_x[VISITED_HISTORY - 1] = _x;
-	player->visited_z[VISITED_HISTORY - 1] = _z;
+	players[pi].visited_x[VISITED_HISTORY - 1] = _x;
+	players[pi].visited_z[VISITED_HISTORY - 1] = _z;
 
 	const uint32_t r = fast_rand();
 	// One in every 4 new chunks spawns a mob
@@ -412,29 +402,25 @@ bool cs_movePlayerStatusOnly(const int client_fd, const enum PacketIdPlay id) {
 		start = clock();
 	}
 
-	sc_setCenterChunk(client_fd, _x, _z);
+	sc_setCenterChunk(pi, _x, _z);
 
 	int count = 0;
 	while (dx != 0) {
-		sc_chunkDataAndUpdateLight(client_fd, _x + dx * VIEW_DISTANCE, _z);
+		sc_chunkDataAndUpdateLight(pi, _x + dx * VIEW_DISTANCE, _z);
 		count++;
 		for (int i = 1; i <= VIEW_DISTANCE; i++) {
-			sc_chunkDataAndUpdateLight(client_fd,
-						   _x + dx * VIEW_DISTANCE, _z - i);
-			sc_chunkDataAndUpdateLight(client_fd,
-						   _x + dx * VIEW_DISTANCE, _z + i);
+			sc_chunkDataAndUpdateLight(pi, _x + dx * VIEW_DISTANCE, _z - i);
+			sc_chunkDataAndUpdateLight(pi, _x + dx * VIEW_DISTANCE, _z + i);
 			count += 2;
 		}
 		dx += dx > 0 ? -1 : 1;
 	}
 	while (dz != 0) {
-		sc_chunkDataAndUpdateLight(client_fd, _x, _z + dz * VIEW_DISTANCE);
+		sc_chunkDataAndUpdateLight(pi, _x, _z + dz * VIEW_DISTANCE);
 		count++;
 		for (int i = 1; i <= VIEW_DISTANCE; i++) {
-			sc_chunkDataAndUpdateLight(client_fd, _x - i,
-						   _z + dz * VIEW_DISTANCE);
-			sc_chunkDataAndUpdateLight(client_fd, _x + i,
-						   _z + dz * VIEW_DISTANCE);
+			sc_chunkDataAndUpdateLight(pi, _x - i, _z + dz * VIEW_DISTANCE);
+			sc_chunkDataAndUpdateLight(pi, _x + i, _z + dz * VIEW_DISTANCE);
 			count += 2;
 		}
 		dz += dz > 0 ? -1 : 1;
@@ -450,188 +436,186 @@ bool cs_movePlayerStatusOnly(const int client_fd, const enum PacketIdPlay id) {
 }
 
 // S->C Clientbound Plugin Message
-bool sc_sendPluginMessage(int client_fd, const char *const channel, const uint8_t *const data, const size_t data_len)
+bool sc_sendPluginMessage(uint8_t pi, const char *const channel, const uint8_t *const data, const size_t data_len)
 {
 	printf("Sending Plugin Message\n\n");
 	const int channel_len = (int)strlen(channel);
 
-	writeVarInt(client_fd,
-		    1 + sizeVarInt(channel_len) + channel_len + sizeVarInt(data_len) + data_len);
-	writeByte(client_fd, 0x01);
+	writeVarInt(pi, 1 + sizeVarInt(channel_len) + channel_len + sizeVarInt(data_len) + data_len);
+	writeByte(pi, 0x01);
 
-	writeVarInt(client_fd, channel_len);
-	send_all(&client_fd, channel, channel_len);
+	writeVarInt(pi, channel_len);
+	send_all(pi, channel, channel_len);
 
-	writeVarInt(client_fd, data_len);
-	return send_all(&client_fd, data, data_len) == -1; 
+	writeVarInt(pi, data_len);
+	return send_all(pi, data, data_len) == -1; 
 }
 
 // S->C Finish Configuration
-bool sc_finishConfiguration(const int client_fd)
+bool sc_finishConfiguration(const uint8_t pi)
 {
-	writeVarInt(client_fd, 1);
-	return writeVarInt(client_fd, 0x03);
+	writeVarInt(pi, 1);
+	return writeVarInt(pi, 0x03);
 }
 
 // S->C Login (play)
-bool sc_loginPlay(int client_fd)
+bool sc_loginPlay(uint8_t pi)
 {
-	writeVarInt(client_fd, 47 + sizeVarInt(MAX_PLAYERS) + sizeVarInt(VIEW_DISTANCE) * 2);
-	writeByte(client_fd, 0x2B);
+	writeVarInt(pi, 47 + sizeVarInt(MAX_PLAYERS) + sizeVarInt(VIEW_DISTANCE) * 2);
+	writeByte(pi, 0x2B);
 	// entity id
-	writeUint32(client_fd, client_fd);
+	writeUint32(pi, players[pi].fd);
 	// hardcore
-	writeByte(client_fd, false);
+	writeByte(pi, false);
 	// dimensions
-	writeVarInt(client_fd, 1);
-	writeVarInt(client_fd, 9);
+	writeVarInt(pi, 1);
+	writeVarInt(pi, 9);
 	constexpr char dimension[] = "overworld";
-	send_all(&client_fd, dimension, 9);
+	send_all(pi, dimension, 9);
 	// maxplayers
-	writeVarInt(client_fd, MAX_PLAYERS);
+	writeVarInt(pi, MAX_PLAYERS);
 	// view distance
-	writeVarInt(client_fd, VIEW_DISTANCE);
+	writeVarInt(pi, VIEW_DISTANCE);
 	// sim distance
-	writeVarInt(client_fd, VIEW_DISTANCE);
+	writeVarInt(pi, VIEW_DISTANCE);
 	// reduced debug info
-	writeByte(client_fd, 0);
+	writeByte(pi, 0);
 	// respawn screen
-	writeByte(client_fd, true);
+	writeByte(pi, true);
 	// limited crafting
-	writeByte(client_fd, false);
+	writeByte(pi, false);
 	// dimension id (from server-sent registries)
 	// the server only sends "overworld"
-	writeVarInt(client_fd, 0);
+	writeVarInt(pi, 0);
 	// dimension name
-	writeVarInt(client_fd, 9);
-	send_all(&client_fd, dimension, 9);
+	writeVarInt(pi, 9);
+	send_all(pi, dimension, 9);
 	// hashed seed
-	writeUint64(client_fd, 0x0123456789ABCDEF);
+	writeUint64(pi, 0x0123456789ABCDEF);
 	// gamemode
-	writeByte(client_fd, GAMEMODE);
+	writeByte(pi, GAMEMODE);
 	// previous gamemode
-	writeByte(client_fd, 0xFF);
+	writeByte(pi, 0xFF);
 	// is debug
-	writeByte(client_fd, 0);
+	writeByte(pi, 0);
 	// is flat
-	writeByte(client_fd, 0);
+	writeByte(pi, 0);
 	// has death location
-	writeByte(client_fd, 0);
+	writeByte(pi, 0);
 	// portal cooldown
-	writeVarInt(client_fd, 0);
+	writeVarInt(pi, 0);
 	// sea level
-	writeVarInt(client_fd, 63);
+	writeVarInt(pi, 63);
 	// secure chat
-	return writeByte(client_fd, 0) == -1;
+	return writeByte(pi, 0) == -1;
 }
 
 // S->C Synchronize Player Position
-bool sc_synchronizePlayerPosition(const int client_fd, const double x, const double y, const double z, const float yaw,
+bool sc_synchronizePlayerPosition(const uint8_t pi, const double x, const double y, const double z, const float yaw,
 				 const float pitch)
 {
-	writeVarInt(client_fd, 61 + sizeVarInt(-1));
-	writeByte(client_fd, 0x41);
+	writeVarInt(pi, 61 + sizeVarInt(-1));
+	writeByte(pi, 0x41);
 
 	// Teleport ID
-	writeVarInt(client_fd, -1);
+	writeVarInt(pi, -1);
 
 	// Position
-	writeDouble(client_fd, x);
-	writeDouble(client_fd, y);
-	writeDouble(client_fd, z);
+	writeDouble(pi, x);
+	writeDouble(pi, y);
+	writeDouble(pi, z);
 
 	// Velocity
-	writeDouble(client_fd, 0);
-	writeDouble(client_fd, 0);
-	writeDouble(client_fd, 0);
+	writeDouble(pi, 0);
+	writeDouble(pi, 0);
+	writeDouble(pi, 0);
 
 	// Angles (Yaw/Pitch)
-	writeFloat(client_fd, yaw);
-	writeFloat(client_fd, pitch);
+	writeFloat(pi, yaw);
+	writeFloat(pi, pitch);
 
 	// Flags
-	return writeUint32(client_fd, 0) == -1;
+	return writeUint32(pi, 0) == -1;
 }
 
 // S->C Set Default Spawn Position
-bool sc_setDefaultSpawnPosition(const int client_fd, const int64_t x, const int64_t y, const int64_t z)
+bool sc_setDefaultSpawnPosition(const uint8_t pi, const int64_t x, const int64_t y, const int64_t z)
 {
-	writeVarInt(client_fd, sizeVarInt(0x5A) + 12);
-	writeVarInt(client_fd, 0x5A);
+	writeVarInt(pi, sizeVarInt(0x5A) + 12);
+	writeVarInt(pi, 0x5A);
 
-	writeUint64(client_fd, ((x & 0x3FFFFFF) << 38) | ((z & 0x3FFFFFF) << 12) | (y & 0xFFF));
-	return writeFloat(client_fd, 0) == -1;
+	writeUint64(pi, ((x & 0x3FFFFFF) << 38) | ((z & 0x3FFFFFF) << 12) | (y & 0xFFF));
+	return writeFloat(pi, 0) == -1;
 }
 
 // S->C Player Abilities (clientbound)
-bool sc_playerAbilities(const int client_fd, const uint8_t flags)
+bool sc_playerAbilities(const uint8_t pi, const uint8_t flags)
 {
-	writeVarInt(client_fd, 10);
-	writeByte(client_fd, 0x39);
+	writeVarInt(pi, 10);
+	writeByte(pi, 0x39);
 
-	writeByte(client_fd, flags);
-	writeFloat(client_fd, 0.05f);
-	return writeFloat(client_fd, 0.1f) == -1;
+	writeByte(pi, flags);
+	writeFloat(pi, 0.05f);
+	return writeFloat(pi, 0.1f) == -1;
 }
 
 // S->C Update Time
-bool sc_updateTime(const int client_fd, const uint64_t ticks)
+bool sc_updateTime(const uint8_t pi, const uint64_t ticks)
 {
-	writeVarInt(client_fd, 18);
-	writeVarInt(client_fd, 0x6A);
+	writeVarInt(pi, 18);
+	writeVarInt(pi, 0x6A);
 
 	const uint64_t world_age = get_program_time() / 50000;
-	writeUint64(client_fd, world_age);
-	writeUint64(client_fd, ticks);
-	return writeByte(client_fd, true) == -1;
+	writeUint64(pi, world_age);
+	writeUint64(pi, ticks);
+	return writeByte(pi, true) == -1;
 }
 
 // S->C Game Event 13 (Start waiting for level chunks)
-bool sc_startWaitingForChunks(const int client_fd)
+bool sc_startWaitingForChunks(const uint8_t pi)
 {
-	writeVarInt(client_fd, 6);
-	writeByte(client_fd, 0x22);
-	writeByte(client_fd, 13);
-	return writeUint32(client_fd, 0) == -1;
+	writeVarInt(pi, 6);
+	writeByte(pi, 0x22);
+	writeByte(pi, 13);
+	return writeUint32(pi, 0) == -1;
 }
 
 // S->C Set Center Chunk
-bool sc_setCenterChunk(const int client_fd, const int x, const int y)
+bool sc_setCenterChunk(const uint8_t pi, const int x, const int y)
 {
-	writeVarInt(client_fd, 1 + sizeVarInt(x) + sizeVarInt(y));
-	writeByte(client_fd, 0x57);
-	writeVarInt(client_fd, x);
-	return writeVarInt(client_fd, y);
+	writeVarInt(pi, 1 + sizeVarInt(x) + sizeVarInt(y));
+	writeByte(pi, 0x57);
+	writeVarInt(pi, x);
+	return writeVarInt(pi, y);
 }
 
 // S->C Chunk Data and Update Light
-bool sc_chunkDataAndUpdateLight(int client_fd, const int _x, const int _z)
+bool sc_chunkDataAndUpdateLight(const uint8_t pi, const int _x, const int _z)
 {
 	const int chunk_data_size =
 		(4101 + sizeVarInt(256) + sizeof(network_block_palette)) * 20 + 6 * 12;
 	const int light_data_size = 14 + (sizeVarInt(2048) + 2048) * 26;
 
-	writeVarInt(client_fd,
-		    11 + sizeVarInt(chunk_data_size) + chunk_data_size + light_data_size);
-	writeByte(client_fd, 0x27);
+	writeVarInt(pi, 11 + sizeVarInt(chunk_data_size) + chunk_data_size + light_data_size);
+	writeByte(pi, 0x27);
 
-	writeUint32(client_fd, _x);
-	writeUint32(client_fd, _z);
+	writeUint32(pi, _x);
+	writeUint32(pi, _z);
 
-	writeVarInt(client_fd, 0); // omit heightmaps
+	writeVarInt(pi, 0); // omit heightmaps
 
-	writeVarInt(client_fd, chunk_data_size);
+	writeVarInt(pi, chunk_data_size);
 
 	const int x = _x * 16, z = _z * 16;
 	int y;
 
 	// send 4 chunk sections (up to Y=0) with no blocks
 	for (int i = 0; i < 4; i++) {
-		writeUint16(client_fd, 4096); // block count
-		writeByte(client_fd, 0); // block bits
-		writeVarInt(client_fd, 85); // block palette (bedrock)
-		writeByte(client_fd, 0); // biome bits
-		writeByte(client_fd, 0); // biome palette
+		writeUint16(pi, 4096); // block count
+		writeByte(pi, 0); // block bits
+		writeVarInt(pi, 85); // block palette (bedrock)
+		writeByte(pi, 0); // biome bits
+		writeByte(pi, 0); // biome palette
 	}
 	// yield to idle task
 	task_yield();
@@ -639,57 +623,57 @@ bool sc_chunkDataAndUpdateLight(int client_fd, const int _x, const int _z)
 	// send chunk sections
 	for (int i = 0; i < 20; i++) {
 		y = i * 16;
-		writeUint16(client_fd, 4096); // block count
-		writeByte(client_fd, 8); // bits per entry
-		writeVarInt(client_fd, 256); // block palette length
+		writeUint16(pi, 4096); // block count
+		writeByte(pi, 8); // bits per entry
+		writeVarInt(pi, 256); // block palette length
 		// block palette as varint buffer
-		send_all(&client_fd, network_block_palette, sizeof(network_block_palette));
+		send_all(pi, network_block_palette, sizeof(network_block_palette));
 		// chunk section buffer
 		const uint8_t biome = buildChunkSection(x, y, z);
-		send_all(&client_fd, chunk_section, 4096);
+		send_all(pi, chunk_section, 4096);
 		// biome data
-		writeByte(client_fd, 0); // bits per entry
-		writeByte(client_fd, biome); // biome palette
+		writeByte(pi, 0); // bits per entry
+		writeByte(pi, biome); // biome palette
 		// yield to idle task
 		task_yield();
 	}
 
 	// send 8 chunk sections (up to Y=192) with no blocks
 	for (int i = 0; i < 8; i++) {
-		writeUint16(client_fd, 4096); // block count
-		writeByte(client_fd, 0); // block bits
-		writeVarInt(client_fd, 0); // block palette (air)
-		writeByte(client_fd, 0); // biome bits
-		writeByte(client_fd, 0); // biome palette
+		writeUint16(pi, 4096); // block count
+		writeByte(pi, 0); // block bits
+		writeVarInt(pi, 0); // block palette (air)
+		writeByte(pi, 0); // biome bits
+		writeByte(pi, 0); // biome palette
 	}
 	// yield to idle task
 	task_yield();
 
-	writeVarInt(client_fd, 0); // omit block entities
+	writeVarInt(pi, 0); // omit block entities
 
 	// light data
-	writeVarInt(client_fd, 1);
-	writeUint64(client_fd, 0b11111111111111111111111111);
-	writeVarInt(client_fd, 0);
-	writeVarInt(client_fd, 0);
-	writeVarInt(client_fd, 0);
+	writeVarInt(pi, 1);
+	writeUint64(pi, 0b11111111111111111111111111);
+	writeVarInt(pi, 0);
+	writeVarInt(pi, 0);
+	writeVarInt(pi, 0);
 
 	// sky light array
-	writeVarInt(client_fd, 26);
+	writeVarInt(pi, 26);
 	for (int i = 0; i < 2048; i++)
 		chunk_section[i] = 0xFF;
 	for (int i = 2048; i < 4096; i++)
 		chunk_section[i] = 0;
 	for (int i = 0; i < 8; i++) {
-		writeVarInt(client_fd, 2048);
-		send_all(&client_fd, chunk_section + 2048, 2048);
+		writeVarInt(pi, 2048);
+		send_all(pi, chunk_section + 2048, 2048);
 	}
 	for (int i = 0; i < 18; i++) {
-		writeVarInt(client_fd, 2048);
-		send_all(&client_fd, chunk_section, 2048);
+		writeVarInt(pi, 2048);
+		send_all(pi, chunk_section, 2048);
 	}
 	// don't send block light
-	if (writeVarInt(client_fd, 0)) return EXIT_FAILURE;
+	if (writeVarInt(pi, 0)) return EXIT_FAILURE;
 
 	// Sending block updates changes light prediciton on the client.
 	// Light-emitting blocks are omitted from chunk data so that they can
@@ -702,7 +686,7 @@ bool sc_chunkDataAndUpdateLight(int client_fd, const int _x, const int _z)
 			continue;
 		if (block_changes[i].z < z || block_changes[i].z >= z + 16)
 			continue;
-		if(sc_blockUpdate(client_fd, block_changes[i].x, block_changes[i].y,
+		if(sc_blockUpdate(pi, block_changes[i].x, block_changes[i].y,
 			       block_changes[i].z, block_changes[i].block))
 			return EXIT_FAILURE;
 	}
@@ -721,63 +705,59 @@ bool sc_keepAlive(const int client_fd)
 }
 
 // S->C Set Container Slot
-bool sc_setContainerSlot(const int client_fd, const int window_id, const uint16_t slot, const uint8_t count, const uint16_t item)
+bool sc_setContainerSlot(const uint8_t pi, const int window_id, const uint16_t slot, const uint8_t count, const uint16_t item)
 {
-	writeVarInt(client_fd, 1 + sizeVarInt(window_id) + 1 + 2 + sizeVarInt(count) +
+	writeVarInt(pi, 1 + sizeVarInt(window_id) + 1 + 2 + sizeVarInt(count) +
 				       (count > 0 ? sizeVarInt(item) + 2 : 0));
-	writeByte(client_fd, 0x14);
+	writeByte(pi, 0x14);
 
-	writeVarInt(client_fd, window_id);
-	writeVarInt(client_fd, 0);
-	writeUint16(client_fd, slot);
+	writeVarInt(pi, window_id);
+	writeVarInt(pi, 0);
+	writeUint16(pi, slot);
 
-	if (writeVarInt(client_fd, count)) return EXIT_FAILURE;
+	if (writeVarInt(pi, count)) return EXIT_FAILURE;
 
 	if (count > 0) {
-		writeVarInt(client_fd, item);
-		writeVarInt(client_fd, 0);
-		return writeVarInt(client_fd, 0);
+		writeVarInt(pi, item);
+		writeVarInt(pi, 0);
+		return writeVarInt(pi, 0);
 	}
 	return EXIT_SUCCESS;
 }
 
 // S->C Block Update
-bool sc_blockUpdate(const int client_fd, const int64_t x, const int64_t y, const int64_t z, const uint8_t block)
+bool sc_blockUpdate(const uint8_t pi, const int64_t x, const int64_t y, const int64_t z, const uint8_t block)
 {
-	writeVarInt(client_fd, 9 + sizeVarInt(block_palette[block]));
-	writeByte(client_fd, 0x08);
-	writeUint64(client_fd, ((x & 0x3FFFFFF) << 38) | ((z & 0x3FFFFFF) << 12) | (y & 0xFFF));
-	return writeVarInt(client_fd, block_palette[block]);
+	writeVarInt(pi, 9 + sizeVarInt(block_palette[block]));
+	writeByte(pi, 0x08);
+	writeUint64(pi, ((x & 0x3FFFFFF) << 38) | ((z & 0x3FFFFFF) << 12) | (y & 0xFFF));
+	return writeVarInt(pi, block_palette[block]);
 }
 
 // S->C Acknowledge Block Change
-bool sc_acknowledgeBlockChange(const int client_fd, const int sequence)
+bool sc_acknowledgeBlockChange(const uint8_t pi, const int sequence)
 {
-	writeVarInt(client_fd, 1 + sizeVarInt(sequence));
-	writeByte(client_fd, 0x04);
-	return writeVarInt(client_fd, sequence);
+	writeVarInt(pi, 1 + sizeVarInt(sequence));
+	writeByte(pi, 0x04);
+	return writeVarInt(pi, sequence);
 }
 
 // C->S Player Action
-bool cs_playerAction(const int client_fd)
+bool cs_playerAction(const uint8_t pi)
 {
-	const uint8_t action = readByte(client_fd);
+	const uint8_t action = readByte(pi);
 
-	const int64_t pos = readInt64(client_fd);
+	const int64_t pos = readInt64(pi);
 	const int	x   = pos >> 38;
 	const int	y   = pos << 52 >> 52;
 	const int	z   = pos << 26 >> 38;
 
-	readByte(client_fd); // ignore face
+	readByte(pi); // ignore face
 
-	const int sequence = readVarInt(client_fd);
-	sc_acknowledgeBlockChange(client_fd, sequence);
+	const int sequence = readVarInt(pi);
+	sc_acknowledgeBlockChange(pi, sequence);
 
-	PlayerData *player;
-	if (getPlayerData(client_fd, &player))
-		return EXIT_FAILURE;
-
-	handlePlayerAction(player, action, x, y, z);
+	handlePlayerAction(pi, action, x, y, z);
 
 	return EXIT_SUCCESS;
 }
@@ -851,48 +831,43 @@ bool cs_useItemOn(const int client_fd)
 }
 
 // C->S Click Container
-int cs_clickContainer(const int client_fd)
+int cs_clickContainer(const uint8_t pi)
 {
-	const int window_id = readVarInt(client_fd);
+	const int window_id = readVarInt(pi);
 
-	readVarInt(client_fd); // ignore state id
+	readVarInt(pi); // ignore state id
 
-	const int16_t clicked_slot = readInt16(client_fd);
-	const uint8_t button	     = readByte(client_fd);
-	const uint8_t mode	     = readVarInt(client_fd);
+	const int16_t clicked_slot = readInt16(pi);
+	const uint8_t button	     = readByte(pi);
+	const uint8_t mode	     = readVarInt(pi);
 
-	const int changes_count = readVarInt(client_fd);
-
-	PlayerData *player;
-	if (getPlayerData(client_fd, &player))
-		return 1;
+	const int changes_count = readVarInt(pi);
 
 	bool apply_changes = true;
 	// prevent dropping items
 	if (mode == 4 && clicked_slot != -999) {
 		// when using drop button, re-sync the respective slot
 		uint8_t slot = clientSlotToServerSlot(window_id, clicked_slot);
-		sc_setContainerSlot(client_fd, window_id, clicked_slot,
-				    player->inventory_count[slot], player->inventory_items[slot]);
+		sc_setContainerSlot(pi, window_id, clicked_slot,
+				    players[pi].inventory_count[slot], players[pi].inventory_items[slot]);
 		apply_changes = false;
 	} else if (mode == 0 && clicked_slot == -999) {
 		// when clicking outside inventory, return the dropped item to the player
 		if (button == 0) {
-			givePlayerItem(player, player->flagval_16, player->flagval_8);
-			player->flagval_16 = 0;
-			player->flagval_8  = 0;
+			givePlayerItem(pi, players[pi].flagval_16, players[pi].flagval_8);
+			players[pi].flagval_16 = 0;
+			players[pi].flagval_8  = 0;
 		} else {
-			givePlayerItem(player, player->flagval_16, 1);
-			player->flagval_8 -= 1;
-			if (player->flagval_8 == 0)
-				player->flagval_16 = 0;
+			givePlayerItem(pi, players[pi].flagval_16, 1);
+			players[pi].flagval_8 -= 1;
+			if (players[pi].flagval_8 == 0)
+				players[pi].flagval_16 = 0;
 		}
 		apply_changes = false;
 	}
 
 	uint8_t	 slot, count, craft = false;
 	uint16_t item;
-	int	 tmp;
 
 	uint16_t *p_item;
 	uint8_t	 *p_count;
@@ -900,10 +875,10 @@ int cs_clickContainer(const int client_fd)
 	// See the handlePlayerUseItem function for more info on this hack
 	uint8_t *storage_ptr; // Only used when ALLOW_CHESTS == true
 	if (ALLOW_CHESTS)
-		memcpy(&storage_ptr, player->craft_items, sizeof(storage_ptr));
+		memcpy(&storage_ptr, players[pi].craft_items, sizeof(storage_ptr));
 
 	for (int i = 0; i < changes_count; i++) {
-		slot = clientSlotToServerSlot(window_id, readUint16(client_fd));
+		slot = clientSlotToServerSlot(window_id, readUint16(pi));
 		// slots outside of the inventory overflow into the crafting buffer
 		if (slot > 40 && apply_changes)
 			craft = true;
@@ -915,35 +890,35 @@ int cs_clickContainer(const int client_fd)
 			p_count = storage_ptr + (slot - 41) * 3 + 2;
 		} else {
 			// Prevent accessing crafting-related slots when craft_items is locked
-			if (slot > 40 && player->craft_items_lock)
+			if (slot > 40 && players[pi].craft_items_lock)
 				return 1;
-			p_item	= &player->inventory_items[slot];
-			p_count = &player->inventory_count[slot];
+			p_item	= &players[pi].inventory_items[slot];
+			p_count = &players[pi].inventory_count[slot];
 		}
 
-		if (!readByte(client_fd)) { // no item?
+		if (!readByte(pi)) { // no item?
 			if (slot != 255 && apply_changes) {
 				*p_item	 = 0;
 				*p_count = 0;
 				if (ALLOW_CHESTS && window_id == 2 && slot > 40)
-					broadcastChestUpdate(client_fd, storage_ptr, 0, 0,
+					broadcastChestUpdate(pi, storage_ptr, 0, 0,
 							     slot - 41);
 			}
 			continue;
 		}
 
-		item  = readVarInt(client_fd);
-		count = (uint8_t)readVarInt(client_fd);
+		item  = readVarInt(pi);
+		count = (uint8_t)readVarInt(pi);
 
 		// ignore components
-		readLengthPrefixedData(client_fd);
-		readLengthPrefixedData(client_fd);
+		readLengthPrefixedData(pi);
+		readLengthPrefixedData(pi);
 
 		if (count > 0 && apply_changes) {
 			*p_item	 = item;
 			*p_count = count;
 			if (ALLOW_CHESTS && window_id == 2 && slot > 40) {
-				broadcastChestUpdate(client_fd, storage_ptr, item, count,
+				broadcastChestUpdate(pi, storage_ptr, item, count,
 						     slot - 41);
 			}
 		}
@@ -951,96 +926,94 @@ int cs_clickContainer(const int client_fd)
 
 	// window 0 is player inventory, window 12 is crafting table
 	if (craft && (window_id == 0 || window_id == 12)) {
-		getCraftingOutput(player, &count, &item);
-		sc_setContainerSlot(client_fd, window_id, 0, count, item);
+		getCraftingOutput(pi, &count, &item);
+		sc_setContainerSlot(pi, window_id, 0, count, item);
 	} else if (window_id == 14) { // furnace
-		getSmeltingOutput(player);
+		getSmeltingOutput(pi);
 		for (int i = 0; i < 3; i++) {
-			sc_setContainerSlot(client_fd, window_id, i, player->craft_count[i],
-					    player->craft_items[i]);
+			sc_setContainerSlot(pi, window_id, i, players[pi].craft_count[i],
+					    players[pi].craft_items[i]);
 		}
 	}
 
 	// assign cursor-carried item slot
-	if (readByte(client_fd)) {
-		player->flagval_16 = readVarInt(client_fd);
-		player->flagval_8  = readVarInt(client_fd);
+	if (readByte(pi)) {
+		players[pi].flagval_16 = readVarInt(pi);
+		players[pi].flagval_8  = readVarInt(pi);
 		// ignore components
-		readLengthPrefixedData(client_fd);
-		readLengthPrefixedData(client_fd);
+		readLengthPrefixedData(pi);
+		readLengthPrefixedData(pi);
 	} else {
-		player->flagval_16 = 0;
-		player->flagval_8  = 0;
+		players[pi].flagval_16 = 0;
+		players[pi].flagval_8  = 0;
 	}
 
 	return 0;
 }
 
 // S->C Set Cursor Item
-int sc_setCursorItem(const int client_fd, const uint16_t item, const uint8_t count)
+int sc_setCursorItem(const uint8_t pi, const uint16_t item, const uint8_t count)
 {
-	writeVarInt(client_fd, 1 + sizeVarInt(count) + (count != 0 ? sizeVarInt(item) + 2 : 0));
-	writeByte(client_fd, 0x59);
+	writeVarInt(pi, 1 + sizeVarInt(count) + (count != 0 ? sizeVarInt(item) + 2 : 0));
+	writeByte(pi, 0x59);
 
-	writeVarInt(client_fd, count);
+	writeVarInt(pi, count);
 	if (count == 0)
 		return 0;
 
-	writeVarInt(client_fd, item);
+	writeVarInt(pi, item);
 
 	// Skip components
-	writeByte(client_fd, 0);
-	writeByte(client_fd, 0);
+	writeByte(pi, 0);
+	writeByte(pi, 0);
 
 	return 0;
 }
 
 // C->S Set Player Position And Rotation
-int cs_setPlayerPositionAndRotation(const int client_fd, double *const x, double *const y, double *const z, float *const yaw,
+int cs_setPlayerPositionAndRotation(const uint8_t pi, double *const x, double *const y, double *const z, float *const yaw,
 				    float *const pitch, uint8_t *const on_ground)
 {
-	*x = readDouble(client_fd);
-	*y = readDouble(client_fd);
-	*z = readDouble(client_fd);
+	*x = readDouble(pi);
+	*y = readDouble(pi);
+	*z = readDouble(pi);
 
-	*yaw   = readFloat(client_fd);
-	*pitch = readFloat(client_fd);
+	*yaw   = readFloat(pi);
+	*pitch = readFloat(pi);
 
-	*on_ground = readByte(client_fd) & 0x01;
+	*on_ground = readByte(pi) & 0x01;
 
 	return 0;
 }
 
 // C->S Set Player Position
-int cs_setPlayerPosition(const int client_fd, double *const x, double *const y, double *const z, uint8_t *const on_ground)
+int cs_setPlayerPosition(const uint8_t pi, double *const x, double *const y, double *const z, uint8_t *const on_ground)
 {
-	*x = readDouble(client_fd);
-	*y = readDouble(client_fd);
-	*z = readDouble(client_fd);
+	*x = readDouble(pi);
+	*y = readDouble(pi);
+	*z = readDouble(pi);
 
-	*on_ground = readByte(client_fd) & 0x01;
+	*on_ground = readByte(pi) & 0x01;
 
 	return 0;
 }
 
 // C->S Set Player Rotation
-int cs_setPlayerRotation(const int client_fd, float *const yaw, float *const pitch, uint8_t *const on_ground)
+int cs_setPlayerRotation(const uint8_t pi, float *const yaw, float *const pitch, uint8_t *const on_ground)
 {
-	*yaw   = readFloat(client_fd);
-	*pitch = readFloat(client_fd);
+	*yaw   = readFloat(pi);
+	*pitch = readFloat(pi);
 
-	*on_ground = readByte(client_fd) & 0x01;
+	*on_ground = readByte(pi) & 0x01;
 
 	return 0;
 }
 
-int cs_setPlayerMovementFlags(const int client_fd, uint8_t *const on_ground)
+int cs_setPlayerMovementFlags(const uint8_t pi, uint8_t *const on_ground)
 {
-	*on_ground = readByte(client_fd) & 0x01;
+	*on_ground = readByte(pi) & 0x01;
 
-	PlayerData *player;
-	if (!getPlayerData(client_fd, &player))
-		broadcastPlayerMetadata(player);
+	broadcastPlayerMetadata(pi);
 
 	return 0;
 }
@@ -1104,198 +1077,194 @@ int cs_setHeldItem(const int client_fd)
 }
 
 // S->C Set Held Item (clientbound)
-int sc_setHeldItem(const int client_fd, const uint8_t slot)
+int sc_setHeldItem(const uint8_t pi, const uint8_t slot)
 {
-	writeVarInt(client_fd, sizeVarInt(0x62) + 1);
-	writeVarInt(client_fd, 0x62);
+	writeVarInt(pi, sizeVarInt(0x62) + 1);
+	writeVarInt(pi, 0x62);
 
-	writeByte(client_fd, slot);
+	writeByte(pi, slot);
 
 	return 0;
 }
 
 // C->S Close Container (serverbound)
-int cs_closeContainer(const int client_fd)
+int cs_closeContainer(const uint8_t pi)
 {
-	const uint8_t window_id = readVarInt(client_fd);
-
-	PlayerData *player;
-	if (getPlayerData(client_fd, &player))
-		return 1;
+	const uint8_t window_id = readVarInt(pi);
 
 	// return all items in crafting slots to the player
 	// or, in the case of chests, simply clear the storage pointer
 	for (uint8_t i = 0; i < 9; i++) {
 		if (window_id != 2) {
-			givePlayerItem(player, player->craft_items[i], player->craft_count[i]);
+			givePlayerItem(pi, players[pi].craft_items[i], players[pi].craft_count[i]);
 			const uint8_t client_slot = serverSlotToClientSlot(window_id, 41 + i);
 			if (client_slot != 255)
-				sc_setContainerSlot(player->client_fd, window_id, client_slot, 0,
-						    0);
+				sc_setContainerSlot(pi, window_id, client_slot, 0, 0);
 		}
-		player->craft_items[i] = 0;
-		player->craft_count[i] = 0;
+		players[pi].craft_items[i] = 0;
+		players[pi].craft_count[i] = 0;
 		// Unlock craft_items
-		player->craft_items_lock = false;
+		players[pi].craft_items_lock = false;
 	}
 
-	givePlayerItem(player, player->flagval_16, player->flagval_8);
-	sc_setCursorItem(client_fd, 0, 0);
-	player->flagval_16 = 0;
-	player->flagval_8  = 0;
+	givePlayerItem(pi, players[pi].flagval_16, players[pi].flagval_8);
+	sc_setCursorItem(pi, 0, 0);
+	players[pi].flagval_16 = 0;
+	players[pi].flagval_8  = 0;
 
 	return 0;
 }
 
 // S->C Player Info Update, "Add Player" action
-int sc_playerInfoUpdateAddPlayer(const int client_fd, const PlayerData player)
+int sc_playerInfoUpdateAddPlayer(const uint8_t pi)
 {
-	writeVarInt(client_fd, 21 + strlen(player.name)); // Packet length
-	writeByte(client_fd, 0x3F); // Packet ID
+	writeVarInt(pi, 21 + strlen(players[pi].name)); // Packet length
+	writeByte(pi, 0x3F); // Packet ID
 
-	writeByte(client_fd, 0x01); // EnumSet: Add Player
-	writeByte(client_fd, 1); // Player count (1 per packet)
+	writeByte(pi, 0x01); // EnumSet: Add Player
+	writeByte(pi, 1); // Player count (1 per packet)
 
 	// Player UUID
-	send_all(client_fd, player.uuid, 16);
+	send_all(pi, players[pi].uuid, 16);
 	// Player name
-	writeByte(client_fd, strlen(player.name));
-	send_all(client_fd, player.name, strlen(player.name));
+	writeByte(pi, strlen(players[pi].name));
+	send_all(pi, players[pi].name, strlen(players[pi].name));
 	// Properties (don't send any)
-	writeByte(client_fd, 0);
+	writeByte(pi, 0);
 
 	return 0;
 }
 
 // S->C Spawn Entity
-int sc_spawnEntity(const int client_fd, const int id, const uint8_t *const uuid, const enum Entity type, const double x, const double y, const double z,
+int sc_spawnEntity(const uint8_t pi, const int id, const uint8_t *const uuid, const enum Entity type, const double x, const double y, const double z,
 		   const uint8_t yaw, const uint8_t pitch)
 {
-	writeVarInt(client_fd, 51 + sizeVarInt(id) + sizeVarInt(type));
-	writeByte(client_fd, 0x01);
+	writeVarInt(pi, 51 + sizeVarInt(id) + sizeVarInt(type));
+	writeByte(pi, 0x01);
 
-	writeVarInt(client_fd, id); // Entity ID
-	send_all(client_fd, uuid, 16); // Entity UUID
-	writeVarInt(client_fd, type);
+	writeVarInt(pi, id); // Entity ID
+	send_all(pi, uuid, 16); // Entity UUID
+	writeVarInt(pi, type);
 
 	// Position
-	writeDouble(client_fd, x);
-	writeDouble(client_fd, y);
-	writeDouble(client_fd, z);
+	writeDouble(pi, x);
+	writeDouble(pi, y);
+	writeDouble(pi, z);
 
 	// Angles
-	writeByte(client_fd, pitch);
-	writeByte(client_fd, yaw);
-	writeByte(client_fd, yaw);
+	writeByte(pi, pitch);
+	writeByte(pi, yaw);
+	writeByte(pi, yaw);
 
 	// Data - mostly unused
-	writeByte(client_fd, 0);
+	writeByte(pi, 0);
 
 	// Velocity
-	writeUint16(client_fd, 0);
-	writeUint16(client_fd, 0);
-	writeUint16(client_fd, 0);
+	writeUint16(pi, 0);
+	writeUint16(pi, 0);
+	writeUint16(pi, 0);
 
 	return 0;
 }
 
 // S->C Set Entity Metadata
-int sc_setEntityMetadata(const int client_fd, const int id, const EntityData *const metadata, const size_t length)
+bool sc_setEntityMetadata(const uint8_t pi, const int id, const EntityData *const metadata, const size_t length)
 {
 	const int entity_metadata_size = sizeEntityMetadata(metadata, length);
 	if (entity_metadata_size == -1)
-		return 1;
+		return EXIT_FAILURE;
 
-	writeVarInt(client_fd, 2 + sizeVarInt(id) + entity_metadata_size);
-	writeByte(client_fd, 0x5C);
+	writeVarInt(pi, 2 + sizeVarInt(id) + entity_metadata_size);
+	writeByte(pi, 0x5C);
 
-	writeVarInt(client_fd, id); // Entity ID
+	writeVarInt(pi, id); // Entity ID
 
 	for (size_t i = 0; i < length; i++) {
 		const EntityData *const data = &metadata[i];
-		writeEntityData(client_fd, data);
+		writeEntityData(pi, data);
 	}
 
-	writeByte(client_fd, 0xFF); // End
+	writeByte(pi, 0xFF); // End
 
-	return 0;
+	return EXIT_SUCCESS;
 }
 
 // S->C Spawn Entity (from PlayerData)
-int sc_spawnEntityPlayer(const int client_fd, const PlayerData player)
+int sc_spawnEntityPlayer(const uint8_t pi, const uint8_t spawn_pi)
 {
-	return sc_spawnEntity(client_fd, player.client_fd, player.uuid, E_player,
-			      player.x > 0 ? (double)player.x + 0.5 : (double)player.x - 0.5,
-			      player.y,
-			      player.z > 0 ? (double)player.z + 0.5 : (float)player.z - 0.5,
-			      player.yaw, player.pitch);
+	// TODO investigate why fd is EntityID
+	return sc_spawnEntity(pi, players[spawn_pi].fd, players[spawn_pi].uuid, E_player,
+			      players[spawn_pi].x > 0 ? (double)players[spawn_pi].x + 0.5 : (double)players[spawn_pi].x - 0.5,
+			      players[spawn_pi].y,
+			      players[spawn_pi].z > 0 ? (double)players[spawn_pi].z + 0.5 : (float)players[spawn_pi].z - 0.5,
+			      players[spawn_pi].yaw, players[spawn_pi].pitch);
 }
 
 // S->C Entity Animation
-int sc_entityAnimation(const int client_fd, const int id, const uint8_t animation)
+int sc_entityAnimation(const uint8_t pi, const int id, const uint8_t animation)
 {
-	writeVarInt(client_fd, 2 + sizeVarInt(id));
-	writeByte(client_fd, 0x02);
+	writeVarInt(pi, 2 + sizeVarInt(id));
+	writeByte(pi, 0x02);
 
-	writeVarInt(client_fd, id); // Entity ID
-	writeByte(client_fd, animation); // Animation
+	writeVarInt(pi, id); // Entity ID
+	writeByte(pi, animation); // Animation
 
 	return 0;
 }
 
 // S->C Teleport Entity
-int sc_teleportEntity(const int client_fd, const int id, const double x, const double y, const double z, const float yaw, const float pitch)
+int sc_teleportEntity(const uint8_t pi, const int id, const double x, const double y, const double z, const float yaw, const float pitch)
 {
 	// Packet length and ID
-	writeVarInt(client_fd, 58 + sizeVarInt(id));
-	writeByte(client_fd, 0x1F);
+	writeVarInt(pi, 58 + sizeVarInt(id));
+	writeByte(pi, 0x1F);
 
 	// Entity ID
-	writeVarInt(client_fd, id);
+	writeVarInt(pi, id);
 	// Position
-	writeDouble(client_fd, x);
-	writeDouble(client_fd, y);
-	writeDouble(client_fd, z);
+	writeDouble(pi, x);
+	writeDouble(pi, y);
+	writeDouble(pi, z);
 	// Velocity
-	writeUint64(client_fd, 0);
-	writeUint64(client_fd, 0);
-	writeUint64(client_fd, 0);
+	writeUint64(pi, 0);
+	writeUint64(pi, 0);
+	writeUint64(pi, 0);
 	// Angles
-	writeFloat(client_fd, yaw);
-	writeFloat(client_fd, pitch);
+	writeFloat(pi, yaw);
+	writeFloat(pi, pitch);
 	// On ground flag
-	writeByte(client_fd, 1);
+	writeByte(pi, 1);
 
 	return 0;
 }
 
 // S->C Set Head Rotation
-int sc_setHeadRotation(const int client_fd, const int id, const uint8_t yaw)
+int sc_setHeadRotation(const uint8_t pi, const int id, const uint8_t yaw)
 {
 	// Packet length and ID
-	writeByte(client_fd, 2 + sizeVarInt(id));
-	writeByte(client_fd, 0x4C);
+	writeByte(pi, 2 + sizeVarInt(id));
+	writeByte(pi, 0x4C);
 	// Entity ID
-	writeVarInt(client_fd, id);
+	writeVarInt(pi, id);
 	// Head yaw
-	writeByte(client_fd, yaw);
+	writeByte(pi, yaw);
 
 	return 0;
 }
 
 // S->C Set Head Rotation
-int sc_updateEntityRotation(const int client_fd, const int id, const uint8_t yaw, const uint8_t pitch)
+int sc_updateEntityRotation(const uint8_t pi, const int id, const uint8_t yaw, const uint8_t pitch)
 {
 	// Packet length and ID
-	writeByte(client_fd, 4 + sizeVarInt(id));
-	writeByte(client_fd, 0x31);
+	writeByte(pi, 4 + sizeVarInt(id));
+	writeByte(pi, 0x31);
 	// Entity ID
-	writeVarInt(client_fd, id);
+	writeVarInt(pi, id);
 	// Angles
-	writeByte(client_fd, yaw);
-	writeByte(client_fd, pitch);
+	writeByte(pi, yaw);
+	writeByte(pi, pitch);
 	// "On ground" flag
-	writeByte(client_fd, 1);
+	writeByte(pi, 1);
 
 	return 0;
 }
@@ -1316,14 +1285,14 @@ int sc_damageEvent(const int client_fd, const int entity_id, const enum Entity t
 }
 
 // S->C Set Health
-int sc_setHealth(const int client_fd, const uint8_t health, const uint8_t food, const uint16_t saturation)
+int sc_setHealth(const uint8_t pi, const uint8_t health, const uint8_t food, const uint16_t saturation)
 {
-	writeVarInt(client_fd, 9 + sizeVarInt(food));
-	writeByte(client_fd, 0x61);
+	writeVarInt(pi, 9 + sizeVarInt(food));
+	writeByte(pi, 0x61);
 
-	writeFloat(client_fd, (float)health);
-	writeVarInt(client_fd, food);
-	writeFloat(client_fd, (float)(saturation - 200) / 500.0f);
+	writeFloat(pi, (float)health);
+	writeVarInt(pi, food);
+	writeFloat(pi, (float)(saturation - 200) / 500.0f);
 
 	return 0;
 }
@@ -1363,59 +1332,51 @@ int sc_respawn(const int client_fd)
 }
 
 // C->S Client Status
-int cs_clientStatus(const int client_fd)
+int cs_clientStatus(const uint8_t pi)
 {
-	const uint8_t id = readByte(client_fd);
-
-	PlayerData *player;
-	if (getPlayerData(client_fd, &player))
-		return 1;
+	const uint8_t id = readByte(pi);
 
 	if (id == 0) {
-		sc_respawn(client_fd);
-		resetPlayerData(player);
-		spawnPlayer(player);
+		sc_respawn(pi);
+		resetPlayerData(pi);
+		spawnPlayer(pi);
 	}
 
 	return 0;
 }
 
 // S->C System Chat
-int sc_systemChat(const int client_fd, const char *const message, const uint16_t len)
+int sc_systemChat(const uint8_t pi, const char *const message, const uint16_t len)
 {
-	writeVarInt(client_fd, 5 + len);
-	writeByte(client_fd, 0x72);
+	writeVarInt(pi, 5 + len);
+	writeByte(pi, 0x72);
 
 	// String NBT tag
-	writeByte(client_fd, 8);
-	writeUint16(client_fd, len);
-	send_all(client_fd, message, len);
+	writeByte(pi, 8);
+	writeUint16(pi, len);
+	send_all(pi, message, len);
 
 	// Is action bar message?
-	writeByte(client_fd, false);
+	writeByte(pi, false);
 
 	return 0;
 }
 
 // C->S Chat Message
-int cs_chat(const int client_fd)
+int cs_chat(const uint8_t pi)
 {
 	// To be safe, cap messages to 32 bytes before the buffer length
-	readStringN(client_fd, 224);
-
-	PlayerData *player;
-	if (getPlayerData(client_fd, &player))
-		return 1;
+	readStringN(pi, 224);
 
 	const size_t	message_len = strlen((char *)recv_buffer);
-	const uint8_t name_len    = strlen(player->name);
+	const uint8_t name_len    = strlen(players[pi].name);
 
 	if (recv_buffer[0] != '!') { // Standard chat message
 
 		// Shift message contents forward to make space for player name tag
 		memmove(recv_buffer + name_len + 3, recv_buffer, message_len + 1);
 		// Copy player name to index 1
-		memcpy(recv_buffer + 1, player->name, name_len);
+		memcpy(recv_buffer + 1, players[pi].name, name_len);
 		// Surround player name with brackets and a space
 		recv_buffer[0]		  = '<';
 		recv_buffer[name_len + 1] = '>';
@@ -1423,11 +1384,11 @@ int cs_chat(const int client_fd)
 
 		// Forward message to all connected players
 		for (int i = 0; i < MAX_PLAYERS; i++) {
-			if (players[i].client_fd == -1)
+			if (players[i].fd == FD_NOT_IN_USE)
 				continue;
 			if (players[i].client_loading)
 				continue;
-			sc_systemChat(players[i].client_fd, (char *)recv_buffer,
+			sc_systemChat(i, (char *)recv_buffer,
 				      message_len + name_len + 3);
 		}
 
@@ -1456,36 +1417,36 @@ int cs_chat(const int client_fd)
 
 		// Send usage guide if arguments are missing
 		if (target_offset == target_end_offset || target_end_offset == text_offset) {
-			sc_systemChat(client_fd, "§7Usage: !msg <player> <message>", 33);
+			sc_systemChat(pi, "§7Usage: !msg <player> <message>", 33);
 			goto cleanup;
 		}
 
 		// Query the target player
-		const PlayerData *const target = getPlayerByName(target_offset, target_end_offset, recv_buffer);
-		if (target == NULL) {
-			sc_systemChat(client_fd, "Player not found", 16);
+		uint8_t pi_target = getPlayerByName(target_offset, target_end_offset, recv_buffer);
+		if (pi_target == PI_NOT_IN_USE) {
+			sc_systemChat(pi, "Player not found", 16);
 			goto cleanup;
 		}
 
 		// Format output as a vanilla whisper
-		const int name_len = strlen(player->name);
+		const int name_len = strlen(players[pi].name);
 		const int text_len = message_len - text_offset;
 		memmove(recv_buffer + name_len + 24, recv_buffer + text_offset, text_len);
 		snprintf((char *)recv_buffer, sizeof(recv_buffer),
-			 "§7§o%s whispers to you:", player->name);
+			 "§7§o%s whispers to you:", players[pi].name);
 		recv_buffer[name_len + 23] = ' ';
 		// Send message to target player
-		sc_systemChat(target->client_fd, (char *)recv_buffer,
+		sc_systemChat(pi_target, (char *)recv_buffer,
 			      (uint16_t)(name_len + 24 + text_len));
 
 		// Format output for sending player
 		const int target_len = target_end_offset - target_offset;
 		memmove(recv_buffer + target_len + 23, recv_buffer + name_len + 24, text_len);
 		snprintf((char *)recv_buffer, sizeof(recv_buffer),
-			 "§7§oYou whisper to %s:", target->name);
+			 "§7§oYou whisper to %s:", players[pi_target].name);
 		recv_buffer[target_len + 22] = ' ';
 		// Report back to sending player
-		sc_systemChat(client_fd, (char *)recv_buffer,
+		sc_systemChat(pi, (char *)recv_buffer,
 			      (uint16_t)(target_len + 23 + text_len));
 
 		goto cleanup;
@@ -1496,154 +1457,141 @@ int cs_chat(const int client_fd)
 		constexpr char help_msg[] = "§7Commands:\n"
 					"  !msg <player> <message> - Send a private message\n"
 					"  !help - Show this help message";
-		sc_systemChat(client_fd, (char *)help_msg, (uint16_t)sizeof(help_msg) - 1);
+		sc_systemChat(pi, (char *)help_msg, (uint16_t)sizeof(help_msg) - 1);
 		goto cleanup;
 	}
 
 	// Handle fall-through case
-	sc_systemChat(client_fd, "§7Unknown command", 18);
+	sc_systemChat(pi, "§7Unknown command", 18);
 
 cleanup:
-	readUint64(client_fd); // Ignore timestamp
-	readUint64(client_fd); // Ignore salt
+	readUint64(pi); // Ignore timestamp
+	readUint64(pi); // Ignore salt
 	// Ignore signature (if any)
-	const uint8_t has_signature = readByte(client_fd);
+	const uint8_t has_signature = readByte(pi);
 	if (has_signature)
-		recv_all(client_fd, recv_buffer, 256, false);
-	readVarInt(client_fd); // Ignore message count
+		recv_all(pi, recv_buffer, 256, false);
+	readVarInt(pi); // Ignore message count
 	// Ignore acknowledgement bitmask and checksum
-	recv_all(client_fd, recv_buffer, 4, false);
+	recv_all(pi, recv_buffer, 4, false);
 
 	return 0;
 }
 
 // C->S Interact
 // TODO create enum for this 'type'
-int cs_interact(const int client_fd)
+int cs_interact(const uint8_t pi)
 {
-	const int	entity_id = readVarInt(client_fd);
-	const uint8_t type	  = readByte(client_fd);
+	const int	entity_id = readVarInt(pi);
+	const uint8_t type	  = readByte(pi);
 
 	if (type == 2) {
 		// Ignore target coordinates
-		recv_all(client_fd, recv_buffer, 12, false);
+		recv_all(pi, recv_buffer, 12, false);
 	}
 	if (type != 1) {
 		// Ignore hand
-		recv_all(client_fd, recv_buffer, 1, false);
+		recv_all(pi, recv_buffer, 1, false);
 	}
 
 	// Ignore sneaking flag
-	recv_all(client_fd, recv_buffer, 1, false);
+	recv_all(pi, recv_buffer, 1, false);
 
 	if (type == 0) { // Interact
-		interactEntity(entity_id, client_fd);
+		interactEntity(entity_id, pi);
 	} else if (type == 1) { // Attack
-		hurtEntity(entity_id, client_fd, D_generic, 1);
+		hurtEntity(entity_id, pi, D_generic, 1);
 	}
 
 	return 0;
 }
 
 // S->C Entity Event
-int sc_entityEvent(const int client_fd, const int entity_id, const uint8_t status)
+int sc_entityEvent(const uint8_t pi, const int entity_id, const uint8_t status)
 {
-	writeVarInt(client_fd, 6);
-	writeByte(client_fd, 0x1E);
+	writeVarInt(pi, 6);
+	writeByte(pi, 0x1E);
 
-	writeUint32(client_fd, entity_id);
-	writeByte(client_fd, status);
+	writeUint32(pi, entity_id);
+	writeByte(pi, status);
 
 	return 0;
 }
 
 // S->C Remove Entities, but for only one entity per packet
-int sc_removeEntity(const int client_fd, const int entity_id)
+int sc_removeEntity(const uint8_t pi, const int entity_id)
 {
-	writeVarInt(client_fd, 2 + sizeVarInt(entity_id));
-	writeByte(client_fd, 0x46);
+	writeVarInt(pi, 2 + sizeVarInt(entity_id));
+	writeByte(pi, 0x46);
 
-	writeByte(client_fd, 1);
-	writeVarInt(client_fd, entity_id);
+	writeByte(pi, 1);
+	writeVarInt(pi, entity_id);
 
 	return 0;
 }
 
 // C->S Player Input
-int cs_playerInput(const int client_fd)
+int cs_playerInput(const uint8_t pi)
 {
 	constexpr uint8_t SNEAKING_BIT = 0x20;
-	const uint8_t flags = readByte(client_fd);
-
-	PlayerData *player;
-	if (getPlayerData(client_fd, &player))
-		return 1;
+	const uint8_t flags = readByte(pi);
 
 	// Set or clear sneaking flag
-	player->sneaking = (flags & SNEAKING_BIT) != 0;
+	players[pi].sneaking = (flags & SNEAKING_BIT) != 0;
 
-	broadcastPlayerMetadata(player);
+	broadcastPlayerMetadata(pi);
 
 	return 0;
 }
 
 // C->S Player Command
-int cs_playerCommand(const int client_fd)
+int cs_playerCommand(const uint8_t pi)
 {
-	readVarInt(client_fd); // Ignore entity ID
-	const uint8_t action = readByte(client_fd);
-	readVarInt(client_fd); // Ignore "Jump Boost" value
-
-	PlayerData *player;
-	if (getPlayerData(client_fd, &player))
-		return 1;
+	readVarInt(pi); // Ignore entity ID
+	const uint8_t action = readByte(pi);
+	readVarInt(pi); // Ignore "Jump Boost" value
 
 	// Handle sprinting
 	if (action == 1)
-		player->sprinting = true;
+		players[pi].sprinting = true;
 	else if (action == 2)
-		player->sprinting = false;
+		players[pi].sprinting = false;
 
-	broadcastPlayerMetadata(player);
+	broadcastPlayerMetadata(pi);
 
 	return 0;
 }
 
 // S->C Pickup Item (take_item_entity)
-int sc_pickupItem(const int client_fd, const int collected, const int collector, const uint8_t count)
+int sc_pickupItem(const uint8_t pi, const int collected, const int collector, const uint8_t count)
 {
-	writeVarInt(client_fd,
-		    1 + sizeVarInt(collected) + sizeVarInt(collector) + sizeVarInt(count));
-	writeByte(client_fd, 0x75);
+	writeVarInt(pi, 1 + sizeVarInt(collected) + sizeVarInt(collector) + sizeVarInt(count));
+	writeByte(pi, 0x75);
 
-	writeVarInt(client_fd, collected);
-	writeVarInt(client_fd, collector);
-	writeVarInt(client_fd, count);
+	writeVarInt(pi, collected);
+	writeVarInt(pi, collector);
+	writeVarInt(pi, count);
 
 	return 0;
 }
 
 // C->S Player Loaded
-int cs_playerLoaded(const int client_fd)
+int cs_playerLoaded(const uint8_t pi)
 {
-	PlayerData *player;
-	if (getPlayerData(client_fd, &player))
-		return 1;
-
 	// Redirect handling to player join procedure
-	handlePlayerJoin(player);
+	handlePlayerJoin(pi);
 
 	return 0;
 }
 
 // S->C Registry Data (multiple packets) and Update Tags (configuration, multiple packets)
-int sc_registries(const int client_fd)
+int sc_registries(const uint8_t pi)
 {
 	printf("Sending Registries\n\n");
-	send_all(client_fd, registries_bin, sizeof(registries_bin));
+	send_all(pi, registries_bin, sizeof(registries_bin));
 
 	printf("Sending Tags\n\n");
-	send_all(client_fd, tags_bin, sizeof(tags_bin));
+	send_all(pi, tags_bin, sizeof(tags_bin));
 
 	return 0;
 }

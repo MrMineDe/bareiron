@@ -35,27 +35,27 @@
 // TODO move enums to PascalCase
 static void handlePacketHandshake(const uint8_t pi, const int length, const enum PacketIdHandshake id);
 static void handlePacketStatus(const uint8_t pi, const int length, const enum PacketIdStatus id);
-static void handlePacketLogin(const uint8_t pi, const int length, const enum PacketIdLogin id);
+static uint8_t handlePacketLogin(const uint8_t pi, const int length, const enum PacketIdLogin id);
 static void handlePacketConfiguration(const uint8_t pi, const int length, const enum PacketIdConfiguration id);
 static void handlePacketPlay(const uint8_t pi, const int length, const enum PacketIdPlay id);
 static void handlePacketBroken(const uint8_t pi, const int length, const uint8_t id, const enum CLIENT_STATE state);
 
 // This function returns the new pi. handlePacketStatus can change pi
-uint8_t handlePacket(const uint8_t pi, const int length, const uint8_t packet_id, const enum CLIENT_STATE state) 
+uint8_t handlePacket(uint8_t pi, const int length, const uint8_t packet_id, const enum CLIENT_STATE state) 
 {
 	const uint64_t bytes_received_start = total_bytes_received;
 	switch (state) {
 	case CSTATE_NONE: {
 		const enum PacketIdHandshake id = packet_id;
-		handlePacketHandshake(client_fd, length, id);
+		handlePacketHandshake(pi, length, id);
 		break;
 	} case CSTATE_STATUS: {
 		const enum PacketIdStatus id = packet_id;
-		handlePacketStatus(client_fd, length, id);
+		handlePacketStatus(pi, length, id);
 		break;
 	} case CSTATE_LOGIN: {
 		const enum PacketIdLogin id = packet_id;
-		handlePacketLogin(client_fd, length, id);
+		pi = handlePacketLogin(pi, length, id);
 		break;
 	} case CSTATE_TRANSFER: {
 	 	break;
@@ -136,10 +136,9 @@ static uint8_t handlePacketLogin(uint8_t pi, const int length, const enum Packet
 	case PL_hello: {
 		uint8_t uuid[UUID_LEN];
 		char	name[NAME_LEN];
-		if(cs_loginStart(pi, uuid, name)) return; // TODO add error handling back
-		pi = reservePlayerData(pi, uuid, name)) return;
-		if(sc_loginSuccess(client_fd, uuid, name)) return;
-		return pi;
+		cs_loginStart(pi, uuid, name); // TODO NOW figure out error handling
+		pi = reservePlayerData(pi, uuid, name);
+		sc_loginSuccess(pi, uuid, name);
 		break;
 	} case PL_key: {
 		break;
@@ -147,55 +146,52 @@ static uint8_t handlePacketLogin(uint8_t pi, const int length, const enum Packet
 		break;
 	} case PL_login_acknowledged: {
 		printf("Client Acknowledged Login\n\n");
-		setClientState(client_fd, CSTATE_CONFIGURATION);
+		players[pi].state = CSTATE_CONFIGURATION;
 		break;
 	} case PL_cookie_response: {
 		break;
 	} default: {
-		handlePacketBroken(client_fd, length, id, CSTATE_LOGIN);
+		handlePacketBroken(pi, length, id, CSTATE_LOGIN);
 		break;
 	}}
+	return pi;
 }
 
-static void handlePacketConfiguration(const int client_fd, const int length, const enum PacketIdConfiguration id) {
+static void handlePacketConfiguration(const uint8_t pi, const int length, const enum PacketIdConfiguration id) {
 	switch(id) {
 	case PC_client_information: {
-		if(cs_clientInformation(client_fd)) return; // TODO error handling
-		if(sc_knownPacks(client_fd)) return;
-		if(sc_registries(client_fd)) return;
+		if(cs_clientInformation(pi)) return; // TODO error handling
+		if(sc_knownPacks(pi)) return;
+		if(sc_registries(pi)) return;
 
 		if (SEND_BRAND)
-		        if(sc_sendPluginMessage(client_fd, "minecraft:brand", (uint8_t *)brand, brand_len)) return;
+		        if(sc_sendPluginMessage(pi, "minecraft:brand", (uint8_t *)brand, brand_len)) return;
 
 		break;
 	} case PC_cookie_response: {
 		break;
 	} case PC_custom_payload: {
-		cs_pluginMessage(client_fd);
+		cs_pluginMessage(pi);
 		break;
 	} case PC_finish_configuration: {
 		printf("Client Acknowledged Configuration\n\n");
 
 		// Enter client into "play" state
-		setClientState(client_fd, CSTATE_PLAY);
-		sc_loginPlay(client_fd);
-
-		PlayerData *player;
-		if (getPlayerData(client_fd, &player))
-			break;
+		players[pi].state = CSTATE_PLAY;
+		sc_loginPlay(pi);
 
 		// Send full client spawn sequence
-		spawnPlayer(player);
+		spawnPlayer(pi);
 
 		// Register all existing players and spawn their entities
 		for (int i = 0; i < MAX_PLAYERS; i++) {
-			if (players[i].client_fd == -1)
+			if (players[i].fd == FD_NOT_IN_USE)
 				continue;
 			// Note that this will also filter out the joining player
 			if (players[i].client_loading)
 				continue;
-			sc_playerInfoUpdateAddPlayer(client_fd, players[i]);
-			sc_spawnEntityPlayer(client_fd, players[i]);
+			sc_playerInfoUpdateAddPlayer(pi);
+			sc_spawnEntityPlayer(pi, pi);
 		}
 
 		// Send information about all other entities (mobs):
@@ -211,9 +207,9 @@ static void handlePacketConfiguration(const int client_fd, const int length, con
 				continue;
 			memcpy(uuid + 4, &i, 4);
 			// For more info on the arguments here, see the spawnMob function
-			sc_spawnEntity(client_fd, -2 - i, uuid, mob_data[i].type,
+			sc_spawnEntity(pi, -2 - i, uuid, mob_data[i].type,
 				       mob_data[i].x, mob_data[i].y, mob_data[i].z, 0, 0);
-			broadcastMobMetadata(client_fd, -2 - i);
+			broadcastMobMetadata(pi, -2 - i);
 		}
 		break;
 	} case PC_keep_alive: {
@@ -225,17 +221,17 @@ static void handlePacketConfiguration(const int client_fd, const int length, con
 	} case PC_select_known_packs: {
 		printf("Received Client's Known Packs\n");
 		printf("  Finishing configuration\n\n");
-		sc_finishConfiguration(client_fd);
+		sc_finishConfiguration(pi);
 		break;
 	} case PC_custom_click_action: {
 		break;
 	} default: {
-		handlePacketBroken(client_fd, length, id, CSTATE_CONFIGURATION);
+		handlePacketBroken(pi, length, id, CSTATE_CONFIGURATION);
 		break;
 	}}
 }
 
-static void handlePacketPlay(const int client_fd, const int length, const enum PacketIdPlay id) {
+static void handlePacketPlay(const uint8_t pi, const int length, const enum PacketIdPlay id) {
 	switch(id) {
 	case PP_accept_teleportation: {
 		break;
@@ -248,7 +244,7 @@ static void handlePacketPlay(const int client_fd, const int length, const enum P
 	} case PP_change_game_mode: {
 		break;
 	} case PP_chat: {
-		cs_chat(client_fd);
+		cs_chat(pi);
 		break;
 	} case PP_chat_ack: {
 		break;
@@ -261,7 +257,7 @@ static void handlePacketPlay(const int client_fd, const int length, const enum P
 	} case PP_chunk_batch_received: {
 		break;
 	} case PP_client_command: {
-		cs_clientStatus(client_fd);
+		cs_clientStatus(pi);
 		break;
 	} case PP_client_information: {
 		break;
@@ -274,10 +270,10 @@ static void handlePacketPlay(const int client_fd, const int length, const enum P
 	} case PP_container_button_click: {
 		break;
 	} case PP_container_click: {
-		cs_clickContainer(client_fd);
+		cs_clickContainer(pi);
 		break;
 	} case PP_container_close: {
-		cs_closeContainer(client_fd);
+		cs_closeContainer(pi);
 		break;
 	} case PP_container_slot_state_changed: {
 		break;
@@ -294,13 +290,13 @@ static void handlePacketPlay(const int client_fd, const int length, const enum P
 	} case PP_entity_tag_query: {
 		break;
 	} case PP_interact: {
-		cs_interact(client_fd);
+		cs_interact(pi);
 		break;
 	} case PP_jigsaw_generate: {
 		break;
 	} case PP_keep_alive: {
 		// Serverbound keep-alive (ignored)
-		discard_all(client_fd, length, false);
+		discard_all(pi, length, false);
 		break;
 	} case PP_lock_difficulty: {
 		break;
@@ -308,7 +304,7 @@ static void handlePacketPlay(const int client_fd, const int length, const enum P
 	case PP_move_player_pos_rot: [[fallthrough]];
 	case PP_move_player_rot: [[fallthrough]];
 	case PP_move_player_status_only: {
-		cs_movePlayerStatusOnly(client_fd, id);
+		cs_movePlayerStatusOnly(pi, id);
 		break;
 	} case PP_move_vehicle: {
 		break;
@@ -325,16 +321,16 @@ static void handlePacketPlay(const int client_fd, const int length, const enum P
 	} case PP_player_abilities: {
 		break;
 	} case PP_player_action: {
-		cs_playerAction(client_fd);
+		cs_playerAction(pi);
 		break;
 	} case PP_player_command: {
-		cs_playerCommand(client_fd);
+		cs_playerCommand(pi);
 		break;
 	} case PP_player_input: {
-		cs_playerInput(client_fd);
+		cs_playerInput(pi);
 		break;
 	} case PP_player_loaded: {
-		cs_playerLoaded(client_fd);
+		cs_playerLoaded(pi);
 		break;
 	} case PP_pong: {
 		break;

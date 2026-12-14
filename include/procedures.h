@@ -6,23 +6,24 @@
 #include "globals.h"
 
 constexpr uint8_t FD_NOT_IN_USE = 127;
+constexpr uint8_t PI_NOT_IN_USE = 127;
 
 void setClientState(int client_fd, enum CLIENT_STATE new_state);
 enum CLIENT_STATE getClientState(int client_fd);
 int  getClientIndex(int client_fd);
 
-void	    resetPlayerData(PlayerData *player);
+void	    resetPlayerData(uint8_t pi);
 uint8_t reservePlayerData(uint8_t pi, const uint8_t *uuid, const char *name);
 bool getPlayerData(int client_fd, PlayerData **output);
-PlayerData *getPlayerByName(int start_offset, int end_offset, uint8_t *buffer);
+uint8_t getPlayerByName(int start_offset, int end_offset, uint8_t *buffer);
 void	    handlePlayerDisconnect(int client_fd);
-void	    handlePlayerJoin(PlayerData *player);
+void	    handlePlayerJoin(uint8_t pi);
 void	    disconnectClient(uint8_t pi, int cause);
-int	    givePlayerItem(PlayerData *player, uint16_t item, uint8_t count);
-void	    spawnPlayer(PlayerData *player);
+int	    givePlayerItem(uint8_t pi, uint16_t item, uint8_t count);
+void	    spawnPlayer(uint8_t pi);
 
-void broadcastPlayerMetadata(PlayerData *player);
-void broadcastMobMetadata(int client_fd, int entity_id);
+void broadcastPlayerMetadata(uint8_t pi);
+void broadcastMobMetadata(uint8_t pi, int entity_id);
 
 uint8_t serverSlotToClientSlot(int window_id, uint8_t slot);
 uint8_t clientSlotToServerSlot(int window_id, uint8_t slot);
@@ -30,7 +31,7 @@ uint8_t clientSlotToServerSlot(int window_id, uint8_t slot);
 enum Block getBlockChange(short x, uint8_t y, short z);
 uint8_t makeBlockChange(short x, uint8_t y, short z, enum Block block);
 
-bool	 isInstantlyMined(const PlayerData *player, uint8_t block);
+bool	 isInstantlyMined(uint8_t pi, uint8_t block);
 bool	 isColumnBlock(uint8_t block);
 bool	 isPassableBlock(uint8_t block);
 bool	 isPassableSpawnBlock(uint8_t block);
@@ -38,8 +39,8 @@ bool isReplaceableBlock(uint8_t block);
 uint8_t	 getItemStackSize(uint16_t item);
 
 uint16_t getMiningResult(uint16_t held_item, uint8_t block);
-void	 bumpToolDurability(PlayerData *player);
-void	 handlePlayerAction(PlayerData *player, int action, short x, short y, short z);
+void	 bumpToolDurability(uint8_t pi);
+void	 handlePlayerAction(uint8_t pi, int action, short x, short y, short z);
 void	 handlePlayerUseItem(PlayerData *player, short x, short y, short z, uint8_t face);
 
 void checkFluidUpdate(short x, uint8_t y, short z, uint8_t block);
@@ -49,10 +50,10 @@ void interactEntity(int entity_id, int interactor_id);
 void hurtEntity(int entity_id, int attacker_id, uint8_t damage_type, uint8_t damage);
 void handleServerTick(int64_t time_since_last_tick);
 
-void broadcastChestUpdate(int origin_fd, const uint8_t *storage_ptr, uint16_t item, uint8_t count,
+void broadcastChestUpdate(uint8_t orig_pi, const uint8_t *storage_ptr, uint16_t item, uint8_t count,
 			  uint8_t slot);
 
-ssize_t writeEntityData(int client_fd, const EntityData *data);
+ssize_t writeEntityData(uint8_t pi, const EntityData *data);
 
 int sizeEntityData(const EntityData *data);
 int sizeEntityMetadata(const EntityData *metadata, size_t length);

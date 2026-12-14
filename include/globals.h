@@ -256,7 +256,7 @@ typedef struct {
 		uint8_t sneaking : 1;
 		uint8_t sprinting : 1;
 		uint8_t eating : 1; // flagval_16 as eating timer
-		uint8_t client_loading : 1; // flagval_16 as fallback timer
+		uint8_t client_loading : 1; // flagval_16 as fallback timer TODO can this be merged with CLIENT_STATE?
 		uint8_t movement_update_cooldown: 1;
 		uint8_t craft_items_lock: 1; // (for storing poiners)
 	};
