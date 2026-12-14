@@ -41,7 +41,7 @@ uint8_t	 getItemStackSize(uint16_t item);
 uint16_t getMiningResult(uint16_t held_item, uint8_t block);
 void	 bumpToolDurability(uint8_t pi);
 void	 handlePlayerAction(uint8_t pi, int action, short x, short y, short z);
-void	 handlePlayerUseItem(PlayerData *player, short x, short y, short z, uint8_t face);
+void	 handlePlayerUseItem(uint8_t pi, short x, short y, short z, uint8_t face);
 
 void checkFluidUpdate(short x, uint8_t y, short z, uint8_t block);
 

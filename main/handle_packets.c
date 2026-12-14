@@ -61,7 +61,7 @@ uint8_t handlePacket(uint8_t pi, const int length, const uint8_t packet_id, cons
 	 	break;
 	} case CSTATE_CONFIGURATION: {
 		const enum PacketIdConfiguration id = packet_id;
-		handlePacketConfiguration(client_fd, length, id);
+		handlePacketConfiguration(pi, length, id);
 	 	break;
 	} case CSTATE_PLAY: {
 		const enum PacketIdPlay id = packet_id;
@@ -349,7 +349,7 @@ static void handlePacketPlay(const uint8_t pi, const int length, const enum Pack
 	} case PP_set_beacon: {
 		break;
 	} case PP_set_carried_item: {
-		cs_setHeldItem(client_fd);
+		cs_setHeldItem(pi);
 		break;
 	} case PP_set_command_block: {
 		break;
@@ -366,14 +366,14 @@ static void handlePacketPlay(const uint8_t pi, const int length, const enum Pack
 	} case PP_sign_update: {
 		break;
 	} case PP_swing: {
-		cs_swingArm(client_fd);
+		cs_swingArm(pi);
 		break;
 	} case PP_teleport_to_entity: {
 		break;
 	} case PP_test_instance_block_action: {
 		break;
 	} case PP_use_item: {
-		cs_useItem(client_fd);
+		cs_useItem(pi);
 		break;
 	} case PP_use_item_on: {
 		cs_useItemOn(client_fd);

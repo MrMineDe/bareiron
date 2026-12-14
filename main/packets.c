@@ -763,34 +763,30 @@ bool cs_playerAction(const uint8_t pi)
 }
 
 // S->C Open Screen
-bool sc_openScreen(int client_fd, const uint8_t window, const char *const title, const uint16_t length)
+bool sc_openScreen(uint8_t pi, const uint8_t window, const char *const title, const uint16_t length)
 {
-	writeVarInt(client_fd, 1 + 2 * sizeVarInt(window) + 1 + 2 + length);
-	writeByte(client_fd, 0x34);
+	writeVarInt(pi, 1 + 2 * sizeVarInt(window) + 1 + 2 + length);
+	writeByte(pi, 0x34);
 
-	writeVarInt(client_fd, window);
-	writeVarInt(client_fd, window);
+	writeVarInt(pi, window);
+	writeVarInt(pi, window);
 
-	writeByte(client_fd, 8); // string nbt tag
-	writeUint16(client_fd, length); // string length
-	return send_all(&client_fd, title, length);
+	writeByte(pi, 8); // string nbt tag
+	writeUint16(pi, length); // string length
+	return send_all(pi, title, length);
 }
 
 // C->S Use Item
-bool cs_useItem(const int client_fd)
+bool cs_useItem(const uint8_t pi)
 {
-	const uint8_t hand	 = readByte(client_fd);
-	const int	sequence = readVarInt(client_fd);
+	const uint8_t hand	 = readByte(pi);
+	const int	sequence = readVarInt(pi);
 
 	// Ignore yaw/pitch
-	recv_all(client_fd, recv_buffer, 8, false);
-
-	PlayerData *player;
-	if (getPlayerData(client_fd, &player))
-		return EXIT_FAILURE;
-
+	recv_all(pi, recv_buffer, 8, false);
+	
 	// TODO cant this fail? Shouldnt we handle it here?
-	handlePlayerUseItem(player, 0, 0, 0, 255);
+	handlePlayerUseItem(pi, 0, 0, 0, 255);
 
 	return EXIT_SUCCESS;
 }
@@ -1019,13 +1015,9 @@ int cs_setPlayerMovementFlags(const uint8_t pi, uint8_t *const on_ground)
 }
 
 // C->S Swing Arm (serverbound)
-int cs_swingArm(const int client_fd)
+int cs_swingArm(const uint8_t pi)
 {
-	PlayerData *player;
-	if (getPlayerData(client_fd, &player))
-		return 1;
-
-	const uint8_t hand = readVarInt(client_fd);
+	const uint8_t hand = readVarInt(pi);
 
 	uint8_t animation = 255;
 	switch (hand) {
@@ -1044,34 +1036,27 @@ int cs_swingArm(const int client_fd)
 
 	// Forward animation to all connected players
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		const PlayerData *const other_player = &players[i];
-
-		if (other_player->client_fd == -1)
+		if (i == pi)
 			continue;
-		if (other_player->client_fd == player->client_fd)
+		if (players[i].fd == FD_NOT_IN_USE)
 			continue;
-		if (other_player->client_loading)
+		if (players[i].client_loading)
 			continue;
 
-		sc_entityAnimation(other_player->client_fd, player->client_fd, animation);
+		sc_entityAnimation(i, players[pi].fd, animation);
 	}
 
 	return 0;
 }
 
 // C->S Set Held Item (serverbound)
-int cs_setHeldItem(const int client_fd)
+int cs_setHeldItem(const uint8_t pi)
 {
-	// TODO consider refactor how we get getPlayerData. Makes player pointer not const sooo many times...
-	PlayerData *player;
-	if (getPlayerData(client_fd, &player))
-		return 1;
-
-	const uint8_t slot = readUint16(client_fd);
+	const uint8_t slot = readUint16(pi);
 	if (slot >= 9)
 		return 1;
 
-	player->hotbar = slot;
+	players[pi].hotbar = slot;
 
 	return 0;
 }

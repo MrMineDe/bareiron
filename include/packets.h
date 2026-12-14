@@ -8,14 +8,14 @@ bool cs_clientInformation(uint8_t pi);
 bool cs_pluginMessage(uint8_t pi);
 bool cs_playerAction(uint8_t pi);
 bool cs_useItemOn(int client_fd);
-int cs_useItem(int client_fd);
+int cs_useItem(uint8_t pi);
 int cs_setPlayerPositionAndRotation(uint8_t pi, double *x, double *y, double *z, float *yaw,
 				    float *pitch, uint8_t *on_ground);
 int cs_setPlayerPosition(uint8_t pi, double *x, double *y, double *z, uint8_t *on_ground);
 int cs_setPlayerRotation(uint8_t pi, float *yaw, float *pitch, uint8_t *on_ground);
 int cs_setPlayerMovementFlags(uint8_t pi, uint8_t *on_ground);
-int cs_setHeldItem(int client_fd);
-int cs_swingArm(int client_fd);
+int cs_setHeldItem(uint8_t pi);
+int cs_swingArm(uint8_t pi);
 int cs_clickContainer(uint8_t pi);
 int cs_closeContainer(uint8_t pi);
 int cs_clientStatus(uint8_t pi);
@@ -46,7 +46,7 @@ bool sc_setContainerSlot(uint8_t pi, int window_id, uint16_t slot, uint8_t count
 int sc_setCursorItem(uint8_t pi, uint16_t item, uint8_t count);
 int sc_setHeldItem(uint8_t pi, uint8_t slot);
 bool sc_blockUpdate(uint8_t pi, int64_t x, int64_t y, int64_t z, uint8_t block);
-bool sc_openScreen(int client_fd, uint8_t window, const char *title, uint16_t length);
+bool sc_openScreen(uint8_t pi, uint8_t window, const char *title, uint16_t length);
 bool sc_acknowledgeBlockChange(uint8_t pi, int sequence);
 int sc_playerInfoUpdateAddPlayer(uint8_t pi);
 int sc_spawnEntity(uint8_t pi, int id, const uint8_t *uuid, enum Entity type, double x, double y, double z,

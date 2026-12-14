@@ -998,14 +998,14 @@ uint8_t getArmorItemSlot(const uint16_t item)
 // Handles the player eating their currently held item
 // Returns whether the operation was succesful (item was consumed)
 // If `just_check` is set to true, the item doesn't get consumed
-uint8_t handlePlayerEating(PlayerData *const player, const uint8_t just_check)
+static uint8_t handlePlayerEating(const uint8_t pi, const uint8_t just_check)
 {
 	// Exit early if player is unable to eat
-	if (player->hunger >= 20)
+	if (players[pi].hunger >= 20)
 		return false;
 
-	uint16_t *const held_item  = &player->inventory_items[player->hotbar];
-	uint8_t	 *const held_count = &player->inventory_count[player->hotbar];
+	uint16_t *const held_item  = &players[pi].inventory_items[players[pi].hotbar];
+	uint8_t	 *const held_count = &players[pi].inventory_count[players[pi].hotbar];
 
 	// Exit early if player isn't holding anything
 	if (*held_item == 0 || *held_count == 0)
@@ -1065,10 +1065,10 @@ uint8_t handlePlayerEating(PlayerData *const player, const uint8_t just_check)
 		return food != 0;
 
 	// Apply saturation and food boost
-	player->saturation += saturation;
-	player->hunger += food;
-	if (player->hunger > 20)
-		player->hunger = 20;
+	players[pi].saturation += saturation;
+	players[pi].hunger += food;
+	if (players[pi].hunger > 20)
+		players[pi].hunger = 20;
 
 	// Consume held item
 	*held_count -= 1;
@@ -1076,9 +1076,9 @@ uint8_t handlePlayerEating(PlayerData *const player, const uint8_t just_check)
 		*held_item = 0;
 
 	// Update the client of these changes
-	sc_entityEvent(player->client_fd, player->client_fd, 9);
-	sc_setHealth(player->client_fd, player->health, player->hunger, player->saturation);
-	sc_setContainerSlot(player->client_fd, 0, serverSlotToClientSlot(0, player->hotbar),
+	sc_entityEvent(pi, players[pi].fd, 9);
+	sc_setHealth(pi, players[pi]->health, players[pi].hunger, players[pi].saturation);
+	sc_setContainerSlot(pi, 0, serverSlotToClientSlot(0, players[pi].hotbar),
 			    *held_count, *held_item);
 
 	return true;
@@ -1272,21 +1272,21 @@ void handlePlayerAction(const uint8_t pi, const int action, const short x, const
 	}
 }
 
-void handlePlayerUseItem(PlayerData *const player, short x, short y, short z, const uint8_t face)
+void handlePlayerUseItem(uint8_t pi, short x, short y, short z, const uint8_t face)
 {
 	// Get targeted block (if coordinates are provided)
 	const uint8_t target = face == 255 ? 0 : getBlockAt(x, y, z);
 	// Get held item properties
-	uint8_t	 *const count = &player->inventory_count[player->hotbar];
-	uint16_t *const item	= &player->inventory_items[player->hotbar];
+	uint8_t	 *const count = &players[pi].inventory_count[players[pi].hotbar];
+	uint16_t *const item	= &players[pi].inventory_items[players[pi].hotbar];
 
 	// Check interaction with containers when not sneaking
-	if (!player->sneaking && face != 255) {
+	if (!players[pi].sneaking && face != 255) {
 		if (target == B_crafting_table) {
-			sc_openScreen(player->client_fd, 12, "Crafting", 8);
+			sc_openScreen(pi, 12, "Crafting", 8);
 			return;
 		} else if (target == B_furnace) {
-			sc_openScreen(player->client_fd, 14, "Furnace", 7);
+			sc_openScreen(pi, 14, "Furnace", 7);
 			return;
 		} else if (target == B_composter) {
 			// Check if the player is holding anything
@@ -1298,12 +1298,12 @@ void handlePlayerUseItem(PlayerData *const player, short x, short y, short z, co
 				// Take away composted item
 				if ((*count -= 1) == 0)
 					*item = 0;
-				sc_setContainerSlot(player->client_fd, 0,
-						    serverSlotToClientSlot(0, player->hotbar),
+				sc_setContainerSlot(pi, 0,
+						    serverSlotToClientSlot(0, players[pi].hotbar),
 						    *count, *item);
 				// Test compost chance and give bone meal on success
 				if (fast_rand() < compost_chance) {
-					givePlayerItem(player, I_bone_meal, 1);
+					givePlayerItem(pi, I_bone_meal, 1);
 				}
 				return;
 			}
@@ -1327,11 +1327,11 @@ void handlePlayerUseItem(PlayerData *const player, short x, short y, short z, co
 			// This allows us to save some memory by repurposing a feature that
 			// is mutually exclusive with chests, though it is otherwise a
 			// terrible idea for obvious reasons.
-			memcpy(player->craft_items, &storage_ptr, sizeof(storage_ptr));
+			memcpy(players[pi].craft_items, &storage_ptr, sizeof(storage_ptr));
 			// Flag craft_items as locked due to holding a pointer
-			player->craft_items_lock = true;
+			players[pi].craft_items_lock = true;
 			// Show the player the chest UI
-			sc_openScreen(player->client_fd, 2, "Chest", 5);
+			sc_openScreen(pi, 2, "Chest", 5);
 			// Load the slots of the chest from the block_changes array.
 			// This is a similarly dubious memcpy hack, but at least we're not
 			// mixing data types? Kind of?
@@ -1340,7 +1340,7 @@ void handlePlayerUseItem(PlayerData *const player, short x, short y, short z, co
 				uint8_t	 count;
 				memcpy(&item, storage_ptr + i * 3, 2);
 				memcpy(&count, storage_ptr + i * 3 + 2, 1);
-				sc_setContainerSlot(player->client_fd, 2, i, count, item);
+				sc_setContainerSlot(pi, 2, i, count, item);
 			}
 			return;
 		}
@@ -1359,8 +1359,8 @@ void handlePlayerUseItem(PlayerData *const player, short x, short y, short z, co
 			// Wasting bone meal on misplanted saplings is vanilla behavior
 			if ((*count -= 1) == 0)
 				*item = 0;
-			sc_setContainerSlot(player->client_fd, 0,
-					    serverSlotToClientSlot(0, player->hotbar), *count,
+			sc_setContainerSlot(pi, 0,
+					    serverSlotToClientSlot(0, players[pi].hotbar), *count,
 					    *item);
 			if ( // Saplings can only grow when placed on these blocks
 				target_below == B_dirt || target_below == B_grass_block ||
@@ -1370,10 +1370,10 @@ void handlePlayerUseItem(PlayerData *const player, short x, short y, short z, co
 					placeTreeStructure(x, y, z);
 			}
 		}
-	} else if (handlePlayerEating(player, true)) {
+	} else if (handlePlayerEating(pi, true)) {
 		// Reset eating timer and set eating flag
-		player->flagval_16 = 0;
-		player->eating = true;
+		players[pi].flagval_16 = 0;
+		players[pi].eating = true;
 	} else if (getItemDefensePoints(*item) != 0) {
 		// For some reason, this action is sent twice when looking at a block
 		// Ignore the variant that has coordinates
@@ -1381,16 +1381,16 @@ void handlePlayerUseItem(PlayerData *const player, short x, short y, short z, co
 			return;
 		// Swap to held piece of armor
 		const uint8_t	 slot				= getArmorItemSlot(*item);
-		const uint16_t prev_item			= player->inventory_items[slot];
-		player->inventory_items[slot]		= *item;
-		player->inventory_count[slot]		= 1;
-		player->inventory_items[player->hotbar] = prev_item;
-		player->inventory_count[player->hotbar] = 1;
+		const uint16_t prev_item			= players[pi].inventory_items[slot];
+		players[pi].inventory_items[slot]		= *item;
+		players[pi].inventory_count[slot]		= 1;
+		players[pi].inventory_items[players[pi].hotbar] = prev_item;
+		players[pi].inventory_count[players[pi].hotbar] = 1;
 		// Update client inventory
-		sc_setContainerSlot(player->client_fd, -2, serverSlotToClientSlot(0, slot), 1,
+		sc_setContainerSlot(pi, -2, serverSlotToClientSlot(0, slot), 1,
 				    *item);
-		sc_setContainerSlot(player->client_fd, -2,
-				    serverSlotToClientSlot(0, player->hotbar), 1, prev_item);
+		sc_setContainerSlot(pi, -2,
+				    serverSlotToClientSlot(0, players[pi].hotbar), 1, prev_item);
 		return;
 	}
 
@@ -1429,8 +1429,8 @@ void handlePlayerUseItem(PlayerData *const player, short x, short y, short z, co
 
 	// Check if the block's placement conditions are met
 	if (!( // Is player in the way?
-		    !isPassableBlock(block) && x == player->x &&
-		    (y == player->y || y == player->y + 1) && z == player->z) &&
+		    !isPassableBlock(block) && x == players[pi].x &&
+		    (y == players[pi].y || y == players[pi].y + 1) && z == players[pi].z) &&
 	    isReplaceableBlock(getBlockAt(x, y, z)) &&
 	    (!isColumnBlock(block) || getBlockAt(x, y - 1, z) != B_air)) {
 		// Apply server-side block change
@@ -1452,7 +1452,7 @@ void handlePlayerUseItem(PlayerData *const player, short x, short y, short z, co
 	}
 
 	// Sync hotbar contents to player
-	sc_setContainerSlot(player->client_fd, 0, serverSlotToClientSlot(0, player->hotbar), *count,
+	sc_setContainerSlot(pi, 0, serverSlotToClientSlot(0, players[pi].hotbar), *count,
 			    *item);
 }
 
