@@ -1,6 +1,7 @@
 #include "procedures.h"
 #include <stdio.h>
 #include <stddef.h>
+#include <stdlib.h>
 
 #include "globals.h"
 #include "packets.h"
@@ -43,6 +44,7 @@ static void handlePacketBroken(const uint8_t pi, const int length, const uint8_t
 // This function returns the new pi. handlePacketStatus can change pi
 uint8_t handlePacket(uint8_t pi, const int length, const uint8_t packet_id, const enum CLIENT_STATE state) 
 {
+	// printf("handlePacket: pi: %d, state: %d, id: %d\n", pi, state, packet_id); TODO NOW remove
 	const uint64_t bytes_received_start = total_bytes_received;
 	switch (state) {
 	case CSTATE_NONE: {
@@ -65,7 +67,7 @@ uint8_t handlePacket(uint8_t pi, const int length, const uint8_t packet_id, cons
 	 	break;
 	} case CSTATE_PLAY: {
 		const enum PacketIdPlay id = packet_id;
-		handlePacketPlay(client_fd, length, id);
+		handlePacketPlay(pi, length, id);
 	 	break;
 	} case CSTATE_NOT_ALLOCATED: [[fallthrough]];
 	default: {
@@ -75,10 +77,10 @@ uint8_t handlePacket(uint8_t pi, const int length, const uint8_t packet_id, cons
 	// Detect and fix incorrectly parsed packets
 	const int processed_length = total_bytes_received - bytes_received_start;
 	if (processed_length == length)
-		return;
+		return pi;
 
 	if (length > processed_length) {
-		discard_all(client_fd, length - processed_length, false);
+		discard_all(pi, length - processed_length, false);
 	}
 
 	if (DEV_LOG_LENGTH_DISCREPANCY && processed_length != 0) {
@@ -190,8 +192,8 @@ static void handlePacketConfiguration(const uint8_t pi, const int length, const 
 			// Note that this will also filter out the joining player
 			if (players[i].client_loading)
 				continue;
-			sc_playerInfoUpdateAddPlayer(pi);
-			sc_spawnEntityPlayer(pi, pi);
+			sc_playerInfoUpdateAddPlayer(pi, i);
+			sc_spawnEntityPlayer(pi, i);
 		}
 
 		// Send information about all other entities (mobs):
@@ -207,6 +209,7 @@ static void handlePacketConfiguration(const uint8_t pi, const int length, const 
 				continue;
 			memcpy(uuid + 4, &i, 4);
 			// For more info on the arguments here, see the spawnMob function
+			printf("sending mob: %d (type: %d, health: %d)\n", i, mob_data[i].type, mob_data[i].health); // TODO NOW remove
 			sc_spawnEntity(pi, -2 - i, uuid, mob_data[i].type,
 				       mob_data[i].x, mob_data[i].y, mob_data[i].z, 0, 0);
 			broadcastMobMetadata(pi, -2 - i);
@@ -376,10 +379,10 @@ static void handlePacketPlay(const uint8_t pi, const int length, const enum Pack
 		cs_useItem(pi);
 		break;
 	} case PP_use_item_on: {
-		cs_useItemOn(client_fd);
+		cs_useItemOn(pi);
 		break;
 	} default: { 
-		handlePacketBroken(client_fd, length, id, CSTATE_PLAY);
+		handlePacketBroken(pi, length, id, CSTATE_PLAY);
 		break;
 	}}
 }

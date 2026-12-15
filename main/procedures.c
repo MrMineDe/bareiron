@@ -13,46 +13,6 @@
 #include "serialize.h"
 #include "procedures.h"
 
-// TODO reform client states?
-void setClientState(const int client_fd, const enum CLIENT_STATE new_state)
-{
-	// Look for a client state with a matching file descriptor
-	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (cstates_fd[i] != client_fd)
-			continue;
-		cstates[i] = new_state;
-		return;
-	}
-	// If the above failed, look for an unused client state slot
-	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (cstates[i] != CSTATE_NOT_ALLOCATED)
-			continue;
-		cstates_fd[i]     = client_fd;
-		cstates[i] = new_state;
-		return;
-	}
-}
-
-enum CLIENT_STATE getClientState(const int client_fd)
-{
-	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (cstates_fd[i] != client_fd)
-			continue;
-		return cstates[i];
-	}
-	return CSTATE_NONE;
-}
-
-int getClientIndex(const int client_fd)
-{
-	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (cstates_fd[i] != client_fd)
-			continue;
-		return i;
-	}
-	return -1;
-}
-
 // Restores player data to initial state (fresh spawn)
 void resetPlayerData(uint8_t pi)
 {
@@ -96,10 +56,12 @@ uint8_t reservePlayerData(const uint8_t pi, const uint8_t *const uuid, const cha
 				players[pi].fd = FD_NOT_IN_USE;
 			return i;
 		}
+	}
 
 
+	for (int i = 0; i < MAX_PLAYERS; i++) {
 		// Search for unallocated player slots (with no connections)
-		if (players[i].fd != FD_NOT_IN_USE) continue;
+		if (players[i].fd != FD_NOT_IN_USE && i != pi) continue;
 
 		bool empty = true;
 		for (uint8_t j = 0; j < 16; j++) {
@@ -119,7 +81,7 @@ uint8_t reservePlayerData(const uint8_t pi, const uint8_t *const uuid, const cha
 		players[i].flagval_16 = 0;
 		memcpy(players[i].uuid, uuid, 16);
 		memcpy(players[i].name, name, 16);
-		resetPlayerData(&players[i]);
+		resetPlayerData(i);
 		player_data_count++;
 
 		players[i].fd = players[pi].fd;
@@ -129,18 +91,6 @@ uint8_t reservePlayerData(const uint8_t pi, const uint8_t *const uuid, const cha
 	} // TODO crash here?
 
 	return pi;
-}
-
-// TODO use index, not pointers
-bool getPlayerData(const int client_fd, PlayerData **const output)
-{
-	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (players[i].client_fd == client_fd) {
-			*output = &players[i];
-			return EXIT_SUCCESS;
-		}
-	}
-	return EXIT_FAILURE;
 }
 
 // Returns the player with the given name, or PI_NOT_IN_USE if not found
@@ -162,40 +112,23 @@ uint8_t getPlayerByName(const int start_offset, const int end_offset, uint8_t *c
 }
 
 // Marks a client as disconnected and cleans up player data
-void handlePlayerDisconnect(const int client_fd)
+void handlePlayerDisconnect(const uint8_t pi)
 {
-	// Search for a corresponding player in the player data array
-	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (players[i].client_fd != client_fd)
+	// Prepare leave message for broadcast
+	const uint8_t player_name_len = strlen(players[pi].name);
+	strcpy((char *)recv_buffer, players[pi].name);
+	strcpy((char *)recv_buffer + player_name_len, " left the game");
+	// Broadcast this player's leave to all other connected clients
+	for (int j = 0; j < MAX_PLAYERS; j++) {
+		if (j == pi)
 			continue;
-		// Mark the player as being offline
-		players[i].client_fd = -1;
-		// Prepare leave message for broadcast
-		const uint8_t player_name_len = strlen(players[i].name);
-		strcpy((char *)recv_buffer, players[i].name);
-		strcpy((char *)recv_buffer + player_name_len, " left the game");
-		// Broadcast this player's leave to all other connected clients
-		for (int j = 0; j < MAX_PLAYERS; j++) {
-			if (players[j].client_fd == client_fd)
-				continue;
-			if (players[j].client_loading)
-				continue;
-			// Send chat message
-			// TODO NOW handle errors here
-			sc_systemChat(players[j].client_fd, (char *)recv_buffer,
-				      14 + player_name_len);
-			// Remove leaving player's entity
-			if (sc_removeEntity(players[j].client_fd, client_fd))
-				disconnectClient(&players[i].client_fd, 0);
-		}
-		break;
-	}
-	// Find the client state entry and reset it
-	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (cstates_fd[i] == client_fd) {
-			cstates_fd[i] = -1;
-			return;
-		}
+		if (players[j].client_loading)
+			continue;
+		// Send chat message
+		// TODO NOW handle errors here
+		sc_systemChat(j, (char *)recv_buffer, 14 + player_name_len);
+		// Remove leaving player's entity
+		sc_removeEntity(j, players[pi].fd);
 	}
 }
 
@@ -211,8 +144,8 @@ void handlePlayerJoin(const uint8_t pi)
 	for (int i = 0; i < MAX_PLAYERS; i++) {
 		bool disconnected = false;
 		disconnected |= sc_systemChat(i, (char *)recv_buffer, 16 + player_name_len);
-		disconnected |= sc_playerInfoUpdateAddPlayer(i, *player);
-		if (players[i].client_fd != players[pi].client_fd) {
+		disconnected |= sc_playerInfoUpdateAddPlayer(i, pi);
+		if (i != pi) {
 			disconnected |= sc_spawnEntityPlayer(i, pi);
 		}
 
@@ -227,14 +160,14 @@ void handlePlayerJoin(const uint8_t pi)
 
 void disconnectClient(uint8_t const pi, const int cause)
 {
-	if (players[pi].fd == -1)
+	if (players[pi].fd == FD_NOT_IN_USE)
 		return;
 	client_count--; // TODO NOW ??
-	setClientState(players[pi].fd, CSTATE_NONE);
-	handlePlayerDisconnect(players[pi].fd);
+	players[pi].state = CSTATE_NONE;
+	handlePlayerDisconnect(pi);
 	close(players[pi].fd);
 	printf("Disconnected client %d, cause: %d, errno: %d\n\n", players[pi].fd, cause, errno);
-	players[pi].fd = -1;
+	players[pi].fd = FD_NOT_IN_USE;
 }
 
 // TODO remove recursion. This is documented in indirect.txt as max recrusion=2. Document changes!!!
@@ -403,9 +336,9 @@ void spawnPlayer(const uint8_t pi)
 		sc_setContainerSlot(pi, 0, serverSlotToClientSlot(0, i),
 				    players[pi].inventory_count[i], players[pi].inventory_items[i]);
 	}
-	sc_setHeldItem(pi, player->hotbar);
+	sc_setHeldItem(pi, players[pi].hotbar);
 	// Sync client health and hunger
-	sc_setHealth(pi, player->health, player->hunger, player->saturation);
+	sc_setHealth(pi, players[pi].health, players[pi].hunger, players[pi].saturation);
 	// Sync client clock time
 	sc_updateTime(pi, world_time);
 
@@ -506,12 +439,12 @@ void broadcastMobMetadata(const uint8_t pi, const int entity_id)
 
 	if (pi == PI_NOT_IN_USE) {
 		for (int i = 0; i < MAX_PLAYERS; i++) {
-			if (client_fd == -1)
+			if (players[i].fd == FD_NOT_IN_USE)
 				continue;
 			if (players[i].client_loading)
 				continue;
 
-			sc_setEntityMetadata(players[i].fd, entity_id, metadata, length);
+			sc_setEntityMetadata(pi, entity_id, metadata, length);
 		}
 	} else {
 		sc_setEntityMetadata(pi, entity_id, metadata, length);
@@ -542,16 +475,15 @@ void failBlockChange(const short x, const uint8_t y, const short z, const uint8_
 
 	// Broadcast a new update to all players
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (players[i].client_fd == -1)
+		if (players[i].fd == FD_NOT_IN_USE)
 			continue;
 		if (players[i].client_loading)
 			continue;
 		// Reset the block they tried to change
-		sc_blockUpdate(players[i].client_fd, x, y, z, before);
+		sc_blockUpdate(i, x, y, z, before);
 		// Broadcast a chat message warning about the limit
-		sc_systemChat(players[i].client_fd,
-			      "Block changes limit exceeded. Restore original terrain to continue.",
-			      67);
+		constexpr char msg[] = "Block changes limit exceeded. Restore original terrain to continue.";
+		sc_systemChat(i, msg, sizeof(msg) - 1);
 	}
 }
 
@@ -559,11 +491,11 @@ uint8_t makeBlockChange(const short x, const uint8_t y, const short z, const enu
 {
 	// Transmit block update to all in-game clients
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (players[i].client_fd == -1)
+		if (players[i].fd == FD_NOT_IN_USE)
 			continue;
 		if (players[i].client_loading)
 			continue;
-		sc_blockUpdate(players[i].client_fd, x, y, z, block);
+		sc_blockUpdate(i, x, y, z, block);
 	}
 
 	// Calculate terrain at these coordinates and compare it to the input block.
@@ -779,7 +711,7 @@ void bumpToolDurability(const uint8_t pi)
 	    (held_item == I_shears && r < 18046081)) {
 		players[pi].inventory_items[players[pi].hotbar] = 0;
 		players[pi].inventory_count[players[pi].hotbar] = 0;
-		sc_entityEvent(pi, players[pi].client_fd, 47);
+		sc_entityEvent(pi, players[pi].fd, 47);
 		sc_setContainerSlot(pi, 0, serverSlotToClientSlot(0, players[pi].hotbar),
 				    0, 0);
 	}
@@ -946,17 +878,17 @@ uint8_t getItemDefensePoints(const uint16_t item)
 }
 
 // Calculates total defense points for the player's equipped armor
-uint8_t getPlayerDefensePoints(const PlayerData *const player)
+static uint8_t getPlayerDefensePoints(const uint8_t pi)
 {
 	return (
 		// Helmet
-		getItemDefensePoints(player->inventory_items[39]) +
+		getItemDefensePoints(players[pi].inventory_items[39]) +
 		// Chestplate
-		getItemDefensePoints(player->inventory_items[38]) +
+		getItemDefensePoints(players[pi].inventory_items[38]) +
 		// Leggings
-		getItemDefensePoints(player->inventory_items[37]) +
+		getItemDefensePoints(players[pi].inventory_items[37]) +
 		// Boots
-		getItemDefensePoints(player->inventory_items[36]));
+		getItemDefensePoints(players[pi].inventory_items[36]));
 }
 
 // Returns the designated server slot for the given piece of armor
@@ -1077,7 +1009,7 @@ static uint8_t handlePlayerEating(const uint8_t pi, const uint8_t just_check)
 
 	// Update the client of these changes
 	sc_entityEvent(pi, players[pi].fd, 9);
-	sc_setHealth(pi, players[pi]->health, players[pi].hunger, players[pi].saturation);
+	sc_setHealth(pi, players[pi].health, players[pi].hunger, players[pi].saturation);
 	sc_setContainerSlot(pi, 0, serverSlotToClientSlot(0, players[pi].hotbar),
 			    *held_count, *held_item);
 
@@ -1191,7 +1123,7 @@ void playPickupAnimation(const uint8_t pi, const uint16_t item, const double x, 
 	writeByte(pi, 0xFF);
 
 	// Send the Pickup Item packet targeting this entity
-	sc_pickupItem(pi, decoy_entity_id, players[pi].client_fd, 1);
+	sc_pickupItem(pi, decoy_entity_id, players[pi].fd, 1);
 
 	// Remove the item entity from the client right away
 	sc_removeEntity(pi, decoy_entity_id);
@@ -1202,7 +1134,7 @@ void handlePlayerAction(const uint8_t pi, const int action, const short x, const
 {
 	// Re-sync slot when player drops an item
 	if (action == 3 || action == 4) {
-		sc_setContainerSlot(players[pi].client_fd, 0, serverSlotToClientSlot(0, players[pi].hotbar),
+		sc_setContainerSlot(pi, 0, serverSlotToClientSlot(0, players[pi].hotbar),
 				    players[pi].inventory_count[players[pi].hotbar],
 				    players[pi].inventory_items[players[pi].hotbar]);
 		return;
@@ -1229,7 +1161,7 @@ void handlePlayerAction(const uint8_t pi, const int action, const short x, const
 	const uint8_t block = getBlockAt(x, y, z);
 
 	// If this is a "start mining" packet, the block must be instamine
-	if (action == 0 && !isInstantlyMined(player, block))
+	if (action == 0 && !isInstantlyMined(pi, block))
 		return;
 
 	// Don't continue if the block change failed
@@ -1478,10 +1410,11 @@ void spawnMob(const enum Entity type, const short x, const uint8_t y, const shor
 
 		// Broadcast entity creation to all players
 		for (int j = 0; j < MAX_PLAYERS; j++) {
-			if (players[j].client_fd == -1)
+			if (players[j].fd == FD_NOT_IN_USE)
 				continue;
+			printf("spawning MOB! (type: %d, pi: %d)\n", mob_data[i].type, j); // TODO NOW remove
 			sc_spawnEntity(
-				players[j].client_fd,
+				j,
 				-2 - i, // Use negative IDs to avoid conflicts with player IDs
 				uuid, // Use the UUID generated above
 				type, (double)x + 0.5f, y, (double)z + 0.5f,
@@ -1514,7 +1447,7 @@ void interactEntity(const int entity_id, const int pi)
 
 		mob->sheep_sheard = true; // Set sheared to true
 
-		bumpToolDurability(player);
+		bumpToolDurability(pi);
 
 		if (ENABLE_PICKUP_ANIMATION)
 			playPickupAnimation(pi, I_white_wool, mob->x, mob->y, mob->z);
@@ -1689,19 +1622,14 @@ void interactEntity(const int entity_id, const int pi)
 	} 
 }
 
-void hurtEntity(const int entity_id, const int attacker_id, const uint8_t damage_type, uint8_t damage)
+void hurtEntity(const int hurt_id, const int attacker_id, const uint8_t damage_type, uint8_t damage)
 {
 	if (attacker_id > 0) { // Attacker is a player
-
-		PlayerData *player;
-		if (getPlayerData(attacker_id, &player))
-			return;
-
-		if (player->attack_cooldown)
+		if (players[attacker_id].attack_cooldown)
 			return;
 
 		// Scale damage based on held item
-		uint16_t held_item = player->inventory_items[player->hotbar];
+		const uint16_t held_item = players[attacker_id].inventory_items[players[attacker_id].hotbar];
 		if (held_item == I_wooden_sword)
 			damage *= 4;
 		else if (held_item == I_golden_sword)
@@ -1715,25 +1643,20 @@ void hurtEntity(const int entity_id, const int attacker_id, const uint8_t damage
 		else if (held_item == I_netherite_sword)
 			damage *= 8;
 
-		player->attack_cooldown = true;
-		player->flagval_8 = 0;
+		players[attacker_id].attack_cooldown = true;
+		players[attacker_id].flagval_8 = 0;
 	}
 
 	// Whether this attack caused the target entity to die
 	bool entity_died = false;
 
-	if (entity_id > 0) { // The attacked entity is a player
-
-		PlayerData *player;
-		if (getPlayerData(entity_id, &player))
-			return;
-
+	if (hurt_id > 0) { // The attacked entity is a player
 		// Don't continue if the player is already dead
-		if (player->health == 0)
+		if (players[hurt_id].health == 0)
 			return;
 
 		// Calculate damage reduction from player's armor
-		const uint8_t defense = getPlayerDefensePoints(player);
+		const uint8_t defense = getPlayerDefensePoints(hurt_id);
 		// This uses the old (pre-1.9) protection calculation. Factors are
 		// scaled up 256 times to avoid floating point math. Due to lost
 		// precision, the 4% reduction factor drops to ~3.9%, although the
@@ -1741,13 +1664,13 @@ void hurtEntity(const int entity_id, const int attacker_id, const uint8_t damage
 		const uint8_t effective_damage = damage * (256 - defense * 10) / 256;
 
 		// Process health change on the server
-		if (player->health <= effective_damage) {
-			player->health = 0;
+		if (players[hurt_id].health <= effective_damage) {
+			players[hurt_id].health = 0;
 			entity_died    = true;
 
 			// Prepare death message in recv_buffer
-			const uint8_t player_name_len = strlen(player->name);
-			strcpy((char *)recv_buffer, player->name);
+			const uint8_t player_name_len = strlen(players[hurt_id].name);
+			strcpy((char *)recv_buffer, players[hurt_id].name);
 
 			if (damage_type == D_fall && damage > 8) {
 				// Killed by a greater than 5 block fall
@@ -1771,12 +1694,9 @@ void hurtEntity(const int entity_id, const int attacker_id, const uint8_t damage
 				recv_buffer[player_name_len + 19] = '\0';
 			} else if (attacker_id > 0) {
 				// Killed by a player
-				PlayerData *attacker;
-				if (getPlayerData(attacker_id, &attacker))
-					return;
 				strcpy((char *)recv_buffer + player_name_len, " was slain by ");
-				strcpy((char *)recv_buffer + player_name_len + 14, attacker->name);
-				recv_buffer[player_name_len + 14 + strlen(attacker->name)] = '\0';
+				strcpy((char *)recv_buffer + player_name_len + 14, players[attacker_id].name);
+				recv_buffer[player_name_len + 14 + strlen(players[attacker_id].name)] = '\0';
 			} else if (damage_type == D_cactus) {
 				// Killed by being near a cactus
 				strcpy((char *)recv_buffer + player_name_len,
@@ -1789,14 +1709,14 @@ void hurtEntity(const int entity_id, const int attacker_id, const uint8_t damage
 			}
 
 		} else
-			player->health -= effective_damage;
+			players[hurt_id].health -= effective_damage;
 
 		// Update health on the client
-		sc_setHealth(entity_id, player->health, player->hunger, player->saturation);
+		sc_setHealth(hurt_id, players[hurt_id].health, players[hurt_id].hunger, players[hurt_id].saturation);
 
 	} else { // The attacked entity is a mob
 
-		const int mob_index = -entity_id - 2;
+		const int mob_index = -hurt_id - 2;
 		if (mob_index < 0 || mob_index >= MAX_MOBS)
 			return;
 		MobData *const mob = &mob_data[mob_index];
@@ -1818,24 +1738,21 @@ void hurtEntity(const int entity_id, const int attacker_id, const uint8_t damage
 
 			// Handle mob drops
 			if (attacker_id > 0) {
-				PlayerData *player;
-				if (getPlayerData(attacker_id, &player))
-					return;
 				switch (mob->type) {
-				case 25:
-					givePlayerItem(player, I_chicken, 1);
+				case E_chicken:
+					givePlayerItem(attacker_id, I_chicken, 1);
 					break;
-				case 28:
-					givePlayerItem(player, I_beef, 1 + (fast_rand() % 3));
+				case E_cow:
+					givePlayerItem(attacker_id, I_beef, 1 + (fast_rand() % 3));
 					break;
-				case 95:
-					givePlayerItem(player, I_porkchop, 1 + (fast_rand() % 3));
+				case E_pig:
+					givePlayerItem(attacker_id, I_porkchop, 1 + (fast_rand() % 3));
 					break;
-				case 106:
-					givePlayerItem(player, I_mutton, 1 + (fast_rand() & 1));
+				case E_sheep:
+					givePlayerItem(attacker_id, I_mutton, 1 + (fast_rand() & 1));
 					break;
-				case 145:
-					givePlayerItem(player, I_rotten_flesh, (fast_rand() % 3));
+				case E_zombie:
+					givePlayerItem(attacker_id, I_rotten_flesh, (fast_rand() % 3));
 					break;
 				default:
 					break;
@@ -1848,17 +1765,16 @@ void hurtEntity(const int entity_id, const int attacker_id, const uint8_t damage
 
 	// Broadcast damage event to all players
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		const int client_fd = players[i].client_fd;
-		if (client_fd == -1)
+		if (players[i].fd == FD_NOT_IN_USE)
 			continue;
-		sc_damageEvent(client_fd, entity_id, damage_type);
+		sc_damageEvent(i, hurt_id, damage_type);
 		// Below this, handle death events
 		if (!entity_died)
 			continue;
-		sc_entityEvent(client_fd, entity_id, 3);
-		if (entity_id >= 0) {
+		sc_entityEvent(i, hurt_id, 3);
+		if (hurt_id >= 0) {
 			// If a player died, broadcast their death message
-			sc_systemChat(client_fd, (char *)recv_buffer, strlen((char *)recv_buffer));
+			sc_systemChat(i, (char *)recv_buffer, strlen((char *)recv_buffer));
 		}
 	}
 }
@@ -1874,69 +1790,68 @@ void handleServerTick(const int64_t time_since_last_tick)
 
 	// Update player events
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		PlayerData *const player = &players[i];
-		if (player->client_fd == -1)
-			continue; // Skip offline players
-		if (player->client_loading) {
+		if (players[i].fd == FD_NOT_IN_USE)
+			continue;
+		if (players[i].client_loading) {
 			// If 3 seconds (60 vanilla ticks) have passed, assume player has loaded
-			player->flagval_16++;
-			if (player->flagval_16 > (uint16_t)(3 * TICKS_PER_SECOND)) {
-				handlePlayerJoin(player);
+			players[i].flagval_16++;
+			if (players[i].flagval_16 > (uint16_t)(3 * TICKS_PER_SECOND)) {
+				handlePlayerJoin(i);
 			} else
 				continue;
 		}
 		// Reset player attack cooldown
-		if (player->attack_cooldown) {
-			if (player->flagval_8 >= (uint8_t)(0.6f * TICKS_PER_SECOND)) {
-				player->attack_cooldown = false;
-				player->flagval_8 = 0;
+		if (players[i].attack_cooldown) {
+			if (players[i].flagval_8 >= (uint8_t)(0.6f * TICKS_PER_SECOND)) {
+				players[i].attack_cooldown = false;
+				players[i].flagval_8 = 0;
 			} else
-				player->flagval_8++;
+				players[i].flagval_8++;
 		}
 		// Handle eating animation
-		if (player->eating) {
-			if (player->flagval_16 >= (uint16_t)(1.6f * TICKS_PER_SECOND)) {
-				handlePlayerEating(&players[i], false);
-				player->eating = false;
-				player->flagval_16 = 0;
+		if (players[i].eating) {
+			if (players[i].flagval_16 >= (uint16_t)(1.6f * TICKS_PER_SECOND)) {
+				handlePlayerEating(i, false);
+				players[i].eating = false;
+				players[i].flagval_16 = 0;
 			} else
-				player->flagval_16++;
+				players[i].flagval_16++;
 		}
 // Reset movement update cooldown if not broadcasting every update
 // Effectively ties player movement updates to the tickrate
 		if (!BROADCAST_ALL_MOVEMENT)
-			player->movement_update_cooldown = false;
+			players[i].movement_update_cooldown = false;
 		// Below this, process events that happen once per second
 		if (server_ticks % (uint32_t)TICKS_PER_SECOND != 0)
 			continue;
 		// Send Keep Alive and Update Time packets
-		sc_keepAlive(player->client_fd);
-		sc_updateTime(player->client_fd, world_time);
+		sc_keepAlive(i);
+		sc_updateTime(i, world_time);
 		// Tick damage from lava
-		const uint8_t block = getBlockAt(player->x, player->y, player->z);
+		const uint8_t block = getBlockAt(players[i].x, players[i].y, players[i].z);
 		if (block >= B_lava && block < B_lava + 4) {
-			hurtEntity(player->client_fd, -1, D_lava, 8);
+			hurtEntity(players[i].fd, -1, D_lava, 8);
 		}
 		// Tick damage from a cactus block if one is under/inside or around the player.
 		if (ENABLE_CACTUS_DAMAGE && (block == B_cactus ||
-		    getBlockAt(player->x + 1, player->y, player->z) == B_cactus ||
-		    getBlockAt(player->x - 1, player->y, player->z) == B_cactus ||
-		    getBlockAt(player->x, player->y, player->z + 1) == B_cactus ||
-		    getBlockAt(player->x, player->y, player->z - 1) == B_cactus))
-			hurtEntity(player->client_fd, -1, D_cactus, 4);
+		    getBlockAt(players[i].x + 1, players[i].y, players[i].z) == B_cactus ||
+		    getBlockAt(players[i].x - 1, players[i].y, players[i].z) == B_cactus ||
+		    getBlockAt(players[i].x, players[i].y, players[i].z + 1) == B_cactus ||
+		    getBlockAt(players[i].x, players[i].y, players[i].z - 1) == B_cactus))
+			hurtEntity(players[i].fd, -1, D_cactus, 4);
 		// Heal from saturation if player is able and has enough food
-		if (player->health >= 20 || player->health == 0)
+		if (players[i].health >= 20 || players[i].health == 0)
 			continue;
-		if (player->hunger < 18)
+		if (players[i].hunger < 18)
 			continue;
-		if (player->saturation >= 600) {
-			player->saturation -= 600;
-			player->health++;
+		if (players[i].saturation >= 600) {
+			players[i].saturation -= 600;
+			players[i].health++;
 		} else {
-			player->hunger--;
-			player->health++;
+			players[i].hunger--;
+			players[i].health++;
 		}
-		sc_setHealth(player->client_fd, player->health, player->hunger, player->saturation);
+		sc_setHealth(i, players[i].health, players[i].hunger, players[i].saturation);
 	}
 
 	// Perform regular checks for if it's time to write to disk
@@ -1966,20 +1881,20 @@ void handleServerTick(const int64_t time_since_last_tick)
 			}
 			mob_data[i].type = 0;
 			for (int j = 0; j < MAX_PLAYERS; j++) {
-				if (players[j].client_fd == -1)
+				if (players[j].fd == FD_NOT_IN_USE)
 					continue;
 				// Spawn death smoke particles
-				sc_entityEvent(players[j].client_fd, entity_id, 60);
+				sc_entityEvent(j, entity_id, 60);
 				// Remove the entity from the client
-				sc_removeEntity(players[j].client_fd, entity_id);
+				sc_removeEntity(j, entity_id);
 			}
 			continue;
 		}
 
-		const uint8_t passive = (mob_data[i].type == 25 || // Chicken
-				   mob_data[i].type == 28 || // Cow
-				   mob_data[i].type == 95 || // Pig
-				   mob_data[i].type == 106 // Sheep
+		const uint8_t passive = (mob_data[i].type == E_chicken ||
+				   mob_data[i].type == E_cow ||
+				   mob_data[i].type == E_pig ||
+				   mob_data[i].type == E_sheep 
 		);
 		// Mob "panic" timer, set to 3 after being hit
 		// Currently has no effect on hostile mobs
@@ -2014,10 +1929,13 @@ void handleServerTick(const int64_t time_since_last_tick)
 		}
 
 		// Find the player closest to this mob
+		// TODO refactor this whole logic (Mob AI) and seperate it into a function
 		const PlayerData *closest_player = &players[0];
 		uint32_t    closest_dist   = 2147483647;
 		for (int j = 0; j < MAX_PLAYERS; j++) {
-			if (players[j].client_fd == -1)
+			if (players[j].fd == FD_NOT_IN_USE)
+				continue;
+			if (players[j].client_loading) // TODO NOW test, is this addition correct?
 				continue;
 			uint16_t curr_dist = (abs(mob_data[i].x - players[j].x) +
 					      abs(mob_data[i].z - players[j].z));
@@ -2065,7 +1983,7 @@ void handleServerTick(const int64_t time_since_last_tick)
 
 			// If we're already next to the player, hurt them and skip movement
 			if (closest_dist < 3 && abs(old_y - closest_player->y) < 2) {
-				hurtEntity(closest_player->client_fd, entity_id, D_generic, 6);
+				hurtEntity(closest_player->fd, entity_id, D_generic, 6);
 				continue;
 			}
 
@@ -2181,11 +2099,10 @@ void handleServerTick(const int64_t time_since_last_tick)
 
 		// Broadcast relevant entity movement packets
 		for (int j = 0; j < MAX_PLAYERS; j++) {
-			if (players[j].client_fd == -1)
+			if (players[j].fd == FD_NOT_IN_USE)
 				continue;
-			sc_teleportEntity(players[j].client_fd, entity_id, (double)new_x + 0.5,
-					  new_y, (double)new_z + 0.5, yaw * 360 / 256, 0);
-			sc_setHeadRotation(players[j].client_fd, entity_id, yaw);
+			sc_teleportEntity(j, entity_id, (double)new_x + 0.5, new_y, (double)new_z + 0.5, yaw * 360 / 256, 0);
+			sc_setHeadRotation(j, entity_id, yaw);
 		}
 	}
 }

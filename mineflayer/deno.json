@@ -1,0 +1,5 @@
+{
+  "imports": {
+    "mineflayer": "npm:mineflayer@^4.39.1"
+  }
+}

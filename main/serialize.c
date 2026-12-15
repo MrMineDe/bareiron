@@ -140,7 +140,7 @@ void writeBlockChangesToDisk(const int from, const int to)
 void writePlayerDataToDisk()
 {
 	// Try to open the file in rw (without overwriting)
-	FILE *const file = fopen(FILE_PATH, "r+b");
+	FILE *file = fopen(FILE_PATH, "r+b");
 	if (!file) {
 		perror("Failed to open \"world.bin\". Player updates have been dropped.");
 		return;

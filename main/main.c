@@ -40,7 +40,7 @@ int start_server()
 	struct sockaddr_in server_addr;
 
 	server_fd = socket(AF_INET, SOCK_STREAM, 0);
-	if (server_fd == -1) {
+	if (server_fd == FD_NOT_IN_USE) {
 		perror("socket failed");
 		exit(EXIT_FAILURE);
 	}
@@ -108,6 +108,14 @@ int main()
 	// Track time of last server tick (in microseconds)
 	int64_t last_tick_time = get_program_time();
 
+	// TODO can player data even get loaded?
+	for(int i=0; i < MAX_PLAYERS; i++) {
+		resetPlayerData(i);
+		players[i].state = CSTATE_NONE;
+		players[i].fd = FD_NOT_IN_USE;
+		players[i].client_loading = true; // TODO NOW test if this has bad side effects
+	}
+
 	/**
 	* Cycles through all connected clients, handling one packet at a time
    	* from each player. With every iteration, attempts to accept a new
@@ -126,12 +134,12 @@ int main()
 					break;
 				}
 			}
-			if (players[i].fd != -1)
+			if (players[i].fd != FD_NOT_IN_USE)
 				continue;
 			players[i].fd = accept(server_fd, (struct sockaddr *)&client_addr, &addr_len);
 			// If the accept was successful, make the client non-blocking too
-			if (players[i].fd != -1) {
-				printf("New client, fd: %d\n", players[i].fd);
+			if (players[i].fd != FD_NOT_IN_USE) {
+				printf("New client, fd: %d, pi: %d\n", players[i].fd, i);
 				const int flags = fcntl(players[i].fd, F_GETFL, 0);
 				fcntl(players[i].fd, F_SETFL, flags | O_NONBLOCK);
 				client_count++;
@@ -143,7 +151,7 @@ int main()
 		pi++;
 		if (pi == MAX_PLAYERS)
 			pi = 0;
-		if (players[pi].fd == -1)
+		if (players[pi].fd == FD_NOT_IN_USE)
 			continue;
 
 		// Handle periodic events (server ticks)
@@ -152,6 +160,9 @@ int main()
 			handleServerTick(time_since_last_tick);
 			last_tick_time = get_program_time();
 		}
+
+		if (players[pi].fd == FD_NOT_IN_USE)
+			continue;
 
 		// Check if at least 2 bytes are available for reading
 		recv_count = recv(players[pi].fd, &recv_buffer, 2, MSG_PEEK);

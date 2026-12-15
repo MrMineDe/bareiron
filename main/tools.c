@@ -116,7 +116,7 @@ ssize_t send_all(uint8_t const pi, const void *const buf, const ssize_t len)
 			// handle network timeout
 			if (get_program_time() - last_update_time > NETWORK_TIMEOUT_TIME) {
 				close(players[pi].fd);
-				players[pi].fd = -1;
+				players[pi].fd = FD_NOT_IN_USE;
 				// disconnectClient(&client_fd, -2);
 				return -1;
 			}

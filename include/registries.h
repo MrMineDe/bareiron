@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 // Binary packet data (1064 bytes total)
-extern const uint8_t registries_bin[904];
+extern const uint8_t registries_bin[23737];
 extern const uint8_t tags_bin[160];
 
 extern const uint16_t block_palette[256]; // Block palette

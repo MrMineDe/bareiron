@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include <arpa/inet.h>
 #include <unistd.h>
+#include <stdlib.h>
 
 #include "varnum.h"
 #include "globals.h"

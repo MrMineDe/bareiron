@@ -44,10 +44,10 @@ constexpr uint8_t MAX_MOBS = MAX_PLAYERS;
 constexpr uint16_t MOB_DESPAWN_DISTANCE = 256;
 
 // Server game mode: 0 - survival; 1 - creative; 2 - adventure; 3 - spectator
-constexpr enum GAMEMODE GAMEMODE = GAMEMODE_CREATIVE;
+constexpr enum GAMEMODE GAMEMODE = GAMEMODE_SURVIVAL;
 
 // Max render distance, determines how many chunks to send
-constexpr uint8_t VIEW_DISTANCE = 16;
+constexpr uint8_t VIEW_DISTANCE = 2;
 
 // Time between server ticks in microseconds (default = 1s)
 constexpr uint32_t TIME_BETWEEN_TICKS = 1'000'000;
@@ -96,7 +96,8 @@ constexpr uint16_t MAX_BLOCK_CHANGES = 20000;
 // When targeting ESP-IDF, LittleFS is used to manage flash reads and
 // writes. Flash is typically *very* slow and unreliable, which is why
 // this option is disabled by default when targeting ESP-IDF.
-constexpr bool SYNC_WORLD_TO_DISK = !PLATFORM_ESP;
+// constexpr bool SYNC_WORLD_TO_DISK = !PLATFORM_ESP;
+constexpr bool SYNC_WORLD_TO_DISK = false;
 
 
 // The minimum interval (in microseconds) at which certain data is written
@@ -183,6 +184,7 @@ enum CLIENT_STATE : uint8_t {
         CSTATE_TRANSFER = 3,
         CSTATE_CONFIGURATION = 4,
         CSTATE_PLAY = 5,
+        CSTATE_DISCONNECTING, // This gets activated when a network issue happens to invalidate fd
 	CSTATE_NOT_ALLOCATED,
 };
 

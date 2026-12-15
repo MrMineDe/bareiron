@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #ifdef ESP_PLATFORM
@@ -85,17 +86,17 @@ bool cs_loginStart(const uint8_t pi, uint8_t *const uuid, char *const name)
 }
 
 // S->C Login Success
-bool sc_loginSuccess(int client_fd, const uint8_t *const uuid, const char *const name)
+bool sc_loginSuccess(uint8_t pi, const uint8_t *const uuid, const char *const name)
 {
 	printf("Sending Login Success...\n\n");
 
 	const uint8_t name_length = strlen(name);
-	writeVarInt(client_fd, 1 + 16 + sizeVarInt(name_length) + name_length + 1);
-	writeVarInt(client_fd, 0x02);
-	send_all(&client_fd, uuid, 16);
-	writeVarInt(client_fd, name_length);
-	send_all(&client_fd, name, name_length);
-	if (writeVarInt(client_fd, 0))
+	writeVarInt(pi, 1 + 16 + sizeVarInt(name_length) + name_length + 1);
+	writeVarInt(pi, 0x02);
+	send_all(pi, uuid, 16);
+	writeVarInt(pi, name_length);
+	send_all(pi, name, name_length);
+	if (writeVarInt(pi, 0))
 		return EXIT_FAILURE;
 
 	return EXIT_SUCCESS;
@@ -262,7 +263,7 @@ bool cs_movePlayerStatusOnly(const uint8_t pi, const enum PacketIdPlay id) {
 		for (int i = 0; i < MAX_PLAYERS; i++) {
 			if (i == pi)
 				continue;
-			if (players[i].fd == -1)
+			if (players[i].fd == FD_NOT_IN_USE)
 				continue;
 			if (players[i].client_loading)
 				continue;
@@ -350,7 +351,7 @@ bool cs_movePlayerStatusOnly(const uint8_t pi, const enum PacketIdPlay id) {
 
 	const uint32_t r = fast_rand();
 	// One in every 4 new chunks spawns a mob
-	if ((r & 3) == 0) {
+	if ((r & 2) == 0) { // TODO NOW revert to 4
 		// The mob is placed in the middle of the new chunk row,
 		// at a random position within the chunk
 		const short mob_x = (_x + dx * VIEW_DISTANCE) * 16 + ((r >> 4) & 15);
@@ -695,12 +696,12 @@ bool sc_chunkDataAndUpdateLight(const uint8_t pi, const int _x, const int _z)
 }
 
 // S->C Clientbound Keep Alive (play)
-bool sc_keepAlive(const int client_fd)
+bool sc_keepAlive(const uint8_t pi)
 {
-	writeVarInt(client_fd, 9);
-	writeByte(client_fd, 0x26);
+	writeVarInt(pi, 9);
+	writeByte(pi, 0x26);
 
-	return writeUint64(client_fd, 0) == -1;
+	return writeUint64(pi, 0) == -1;
 
 }
 
@@ -779,6 +780,7 @@ bool sc_openScreen(uint8_t pi, const uint8_t window, const char *const title, co
 // C->S Use Item
 bool cs_useItem(const uint8_t pi)
 {
+	// TODO why?
 	const uint8_t hand	 = readByte(pi);
 	const int	sequence = readVarInt(pi);
 
@@ -792,36 +794,32 @@ bool cs_useItem(const uint8_t pi)
 }
 
 // C->S Use Item On
-bool cs_useItemOn(const int client_fd)
+bool cs_useItemOn(const uint8_t pi)
 {
 	// TODO investiage
-	const uint8_t hand = readByte(client_fd);
+	const uint8_t hand = readByte(pi);
 
-	const int64_t pos = readInt64(client_fd);
+	const int64_t pos = readInt64(pi);
 	const int	x   = pos >> 38;
 	const int	y   = pos << 52 >> 52;
 	const int	z   = pos << 26 >> 38;
 
-	const uint8_t face = readByte(client_fd);
+	const uint8_t face = readByte(pi);
 
 	// ignore cursor position
-	readUint32(client_fd);
-	readUint32(client_fd);
-	readUint32(client_fd);
+	readUint32(pi);
+	readUint32(pi);
+	readUint32(pi);
 
 	// ignore "inside block" and "world border hit"
-	readByte(client_fd);
-	readByte(client_fd);
+	readByte(pi);
+	readByte(pi);
 
-	const int sequence = readVarInt(client_fd);
-	if (sc_acknowledgeBlockChange(client_fd, sequence))
+	const int sequence = readVarInt(pi);
+	if (sc_acknowledgeBlockChange(pi, sequence))
 		return EXIT_FAILURE;
 
-	PlayerData *player;
-	if (getPlayerData(client_fd, &player))
-		return EXIT_FAILURE;
-
-	handlePlayerUseItem(player, x, y, z, face);
+	handlePlayerUseItem(pi, x, y, z, face);
 
 	return EXIT_SUCCESS;
 }
@@ -1101,19 +1099,19 @@ int cs_closeContainer(const uint8_t pi)
 }
 
 // S->C Player Info Update, "Add Player" action
-int sc_playerInfoUpdateAddPlayer(const uint8_t pi)
+int sc_playerInfoUpdateAddPlayer(const uint8_t pi, const uint8_t add_pi)
 {
-	writeVarInt(pi, 21 + strlen(players[pi].name)); // Packet length
+	writeVarInt(pi, 21 + strlen(players[add_pi].name)); // Packet length
 	writeByte(pi, 0x3F); // Packet ID
 
 	writeByte(pi, 0x01); // EnumSet: Add Player
 	writeByte(pi, 1); // Player count (1 per packet)
 
 	// Player UUID
-	send_all(pi, players[pi].uuid, 16);
+	send_all(pi, players[add_pi].uuid, 16);
 	// Player name
-	writeByte(pi, strlen(players[pi].name));
-	send_all(pi, players[pi].name, strlen(players[pi].name));
+	writeByte(pi, strlen(players[add_pi].name));
+	send_all(pi, players[add_pi].name, strlen(players[add_pi].name));
 	// Properties (don't send any)
 	writeByte(pi, 0);
 
@@ -1255,16 +1253,16 @@ int sc_updateEntityRotation(const uint8_t pi, const int id, const uint8_t yaw, c
 }
 
 // S->C Damage Event
-int sc_damageEvent(const int client_fd, const int entity_id, const enum Entity type)
+int sc_damageEvent(const uint8_t pi, const int entity_id, const enum Entity type)
 {
-	writeVarInt(client_fd, 4 + sizeVarInt(entity_id) + sizeVarInt(type));
-	writeByte(client_fd, 0x19);
+	writeVarInt(pi, 4 + sizeVarInt(entity_id) + sizeVarInt(type));
+	writeByte(pi, 0x19);
 
-	writeVarInt(client_fd, entity_id);
-	writeVarInt(client_fd, type);
-	writeByte(client_fd, 0);
-	writeByte(client_fd, 0);
-	writeByte(client_fd, false);
+	writeVarInt(pi, entity_id);
+	writeVarInt(pi, type);
+	writeByte(pi, 0);
+	writeByte(pi, 0);
+	writeByte(pi, false);
 
 	return 0;
 }
@@ -1283,35 +1281,35 @@ int sc_setHealth(const uint8_t pi, const uint8_t health, const uint8_t food, con
 }
 
 // S->C Respawn
-int sc_respawn(const int client_fd)
+int sc_respawn(const uint8_t pi)
 {
-	writeVarInt(client_fd, 28);
-	writeByte(client_fd, 0x4B);
+	writeVarInt(pi, 28);
+	writeByte(pi, 0x4B);
 
 	// dimension id (from server-sent registries)
-	writeVarInt(client_fd, 0);
+	writeVarInt(pi, 0);
 	// dimension name
 	const char *const dimension = "overworld";
-	writeVarInt(client_fd, 9);
-	send_all(client_fd, dimension, 9);
+	writeVarInt(pi, 9);
+	send_all(pi, dimension, 9);
 	// hashed seed
-	writeUint64(client_fd, 0x0123456789ABCDEF);
+	writeUint64(pi, 0x0123456789ABCDEF);
 	// gamemode
-	writeByte(client_fd, GAMEMODE);
+	writeByte(pi, GAMEMODE);
 	// previous gamemode
-	writeByte(client_fd, 0xFF);
+	writeByte(pi, 0xFF);
 	// is debug
-	writeByte(client_fd, 0);
+	writeByte(pi, 0);
 	// is flat
-	writeByte(client_fd, 0);
+	writeByte(pi, 0);
 	// has death location
-	writeByte(client_fd, 0);
+	writeByte(pi, 0);
 	// portal cooldown
-	writeVarInt(client_fd, 0);
+	writeVarInt(pi, 0);
 	// sea level
-	writeVarInt(client_fd, 63);
+	writeVarInt(pi, 63);
 	// data kept
-	writeByte(client_fd, 0);
+	writeByte(pi, 0);
 
 	return 0;
 }
@@ -1492,6 +1490,7 @@ int cs_interact(const uint8_t pi)
 }
 
 // S->C Entity Event
+// TODO make status an enum
 int sc_entityEvent(const uint8_t pi, const int entity_id, const uint8_t status)
 {
 	writeVarInt(pi, 6);

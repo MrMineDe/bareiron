@@ -5,8 +5,8 @@
 
 #include "globals.h"
 
-constexpr uint8_t FD_NOT_IN_USE = 127;
-constexpr uint8_t PI_NOT_IN_USE = 127;
+constexpr uint8_t FD_NOT_IN_USE = UINT8_MAX;
+constexpr uint8_t PI_NOT_IN_USE = UINT8_MAX;
 
 void setClientState(int client_fd, enum CLIENT_STATE new_state);
 enum CLIENT_STATE getClientState(int client_fd);
@@ -16,7 +16,7 @@ void	    resetPlayerData(uint8_t pi);
 uint8_t reservePlayerData(uint8_t pi, const uint8_t *uuid, const char *name);
 bool getPlayerData(int client_fd, PlayerData **output);
 uint8_t getPlayerByName(int start_offset, int end_offset, uint8_t *buffer);
-void	    handlePlayerDisconnect(int client_fd);
+void	    handlePlayerDisconnect(uint8_t pi);
 void	    handlePlayerJoin(uint8_t pi);
 void	    disconnectClient(uint8_t pi, int cause);
 int	    givePlayerItem(uint8_t pi, uint16_t item, uint8_t count);
