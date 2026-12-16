@@ -34,8 +34,6 @@ uint32_t rng_seed   = INITIAL_RNG_SEED;
 uint16_t world_time   = 0;
 uint32_t server_ticks = 0;
 
-uint16_t client_count;
-
 BlockChange block_changes[MAX_BLOCK_CHANGES];
 int	    block_changes_count = 0;
 

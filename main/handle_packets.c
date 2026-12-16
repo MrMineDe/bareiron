@@ -44,8 +44,6 @@ static void handlePacketBroken(const uint8_t pi, const int length, const uint8_t
 // This function returns the new pi. handlePacketStatus can change pi
 uint8_t handlePacket(uint8_t pi, const int length, const uint8_t packet_id, const enum CLIENT_STATE state) 
 {
-	// printf("handlePacket: pi: %d, state: %d, id: %d\n", pi, state, packet_id); TODO NOW remove
-	const uint64_t bytes_received_start = total_bytes_received;
 	switch (state) {
 	case CSTATE_NONE: {
 		const enum PacketIdHandshake id = packet_id;
@@ -74,34 +72,10 @@ uint8_t handlePacket(uint8_t pi, const int length, const uint8_t packet_id, cons
 		unreachable();
 	}}
 
-	// Detect and fix incorrectly parsed packets
-	const int processed_length = total_bytes_received - bytes_received_start;
-	if (processed_length == length)
-		return pi;
-
-	if (length > processed_length) {
-		discard_all(pi, length - processed_length, false);
-	}
-
-	if (DEV_LOG_LENGTH_DISCREPANCY && processed_length != 0) {
-		printf("WARNING: Packet 0x");
-		if (packet_id < 16)
-			printf("0");
-		printf("%X parsed incorrectly!\n  Expected: %d, parsed: %d\n\n", packet_id, length,
-		       processed_length);
-	}
-	// I think this is redundant
-	// if (DEV_LOG_UNKNOWN_PACKETS && processed_length == 0) {
-	// 	printf("Unknown packet: 0x");
-	// 	if (packet_id < 16)
-	// 		printf("0");
-	// 	printf("%X, length: %d, state: %d\n\n", packet_id, length, state);
-	// }
-	
 	return pi;
 }
 
-static void handlePacketHandshake(const uint8_t pi, const int length, const enum PacketIdHandshake id) {
+static inline void handlePacketHandshake(const uint8_t pi, const int length, const enum PacketIdHandshake id) {
 	switch (id) {
 	case PH_intention: {
 		cs_handshake(pi);
@@ -112,7 +86,7 @@ static void handlePacketHandshake(const uint8_t pi, const int length, const enum
 	}}
 }
 
-static void handlePacketStatus(const uint8_t pi, const int length, const enum PacketIdStatus id) {
+static inline void handlePacketStatus(const uint8_t pi, const int length, const enum PacketIdStatus id) {
 	switch (id) {
 	case PS_status_request: {
 		sc_statusResponse(pi);
@@ -133,7 +107,7 @@ static void handlePacketStatus(const uint8_t pi, const int length, const enum Pa
 }
 
 // when knowing the uuid we can assign the connection to the right pi, if the player is not new
-static uint8_t handlePacketLogin(uint8_t pi, const int length, const enum PacketIdLogin id) {
+static inline uint8_t handlePacketLogin(uint8_t pi, const int length, const enum PacketIdLogin id) {
 	switch(id) {
 	case PL_hello: {
 		uint8_t uuid[UUID_LEN];
@@ -159,7 +133,7 @@ static uint8_t handlePacketLogin(uint8_t pi, const int length, const enum Packet
 	return pi;
 }
 
-static void handlePacketConfiguration(const uint8_t pi, const int length, const enum PacketIdConfiguration id) {
+static inline void handlePacketConfiguration(const uint8_t pi, const int length, const enum PacketIdConfiguration id) {
 	switch(id) {
 	case PC_client_information: {
 		if(cs_clientInformation(pi)) return; // TODO error handling
@@ -209,7 +183,6 @@ static void handlePacketConfiguration(const uint8_t pi, const int length, const 
 				continue;
 			memcpy(uuid + 4, &i, 4);
 			// For more info on the arguments here, see the spawnMob function
-			printf("sending mob: %d (type: %d, health: %d)\n", i, mob_data[i].type, mob_data[i].health); // TODO NOW remove
 			sc_spawnEntity(pi, -2 - i, uuid, mob_data[i].type,
 				       mob_data[i].x, mob_data[i].y, mob_data[i].z, 0, 0);
 			broadcastMobMetadata(pi, -2 - i);
@@ -234,7 +207,7 @@ static void handlePacketConfiguration(const uint8_t pi, const int length, const 
 	}}
 }
 
-static void handlePacketPlay(const uint8_t pi, const int length, const enum PacketIdPlay id) {
+static inline void handlePacketPlay(const uint8_t pi, const int length, const enum PacketIdPlay id) {
 	switch(id) {
 	case PP_accept_teleportation: {
 		break;
@@ -387,12 +360,12 @@ static void handlePacketPlay(const uint8_t pi, const int length, const enum Pack
 	}}
 }
 
-static void handlePacketBroken(const uint8_t pi, const int length, const uint8_t id, const enum CLIENT_STATE state) {
+static inline void handlePacketBroken(const uint8_t pi, const int length, const uint8_t id, const enum CLIENT_STATE state) {
 	if (DEV_LOG_UNKNOWN_PACKETS) {
 		fputs("Unknown packet: 0x", stdout);
 		if (id < 16)
 			fputs("0", stdout);
 		printf("%X, length: %d, state: %d\n\n", id, length, state);
 	}
-	discard_all(players[pi].fd, length, false);
+	discard_all(pi, length, false);
 }

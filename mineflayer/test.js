@@ -1,15 +1,60 @@
-import {createBot} from 'mineflayer'
-
+import { createBot } from 'mineflayer'
 
 const bot = createBot({
-  host: 'localhost', // minecraft server ip
-  username: 'Bot', // username to join as if auth is `offline`, else a unique identifier for this account. Switch if you want to change accounts
-  auth: 'offline', // for offline mode servers, you can set this to 'offline'
-  port: 25565,              // set if you need a port that isn't 25565
-  version: "1.21.8",              // set if you need a port that isn't 25565
-  physicsEnabled: false,
-  // version: false,           // only set if you need a specific version or snapshot (ie: "1.8.9" or "1.16.5"), otherwise it's set automatically
-  // password: '12345678'      // set if you want to use password-based auth (may be unreliable). If specified, the `username` must be an email
+  host: 'localhost',
+  port: 25565,
+  username: 'Bot',
+  auth: 'offline',
+  version: '1.21.8'
+})
+
+bot.once('inject_allowed', () => {
+  const originalLoad = bot.registry.loadDimensionCodec.bind(bot.registry)
+
+  bot.registry.loadDimensionCodec = function (codec) {
+    if (!codec || !Array.isArray(codec.entries)) {
+      return originalLoad(codec)
+    }
+
+    // Match dimension_type with or without the namespace
+    const isDimensionType = typeof codec.id === 'string' &&
+      codec.id.includes('dimension_type')
+
+    if (isDimensionType) {
+      const hasNBT = codec.entries.some(e => e.value !== undefined && e.value !== null)
+      if (!hasNBT) {
+        // The server sent dimension entries without NBT.
+        // Provide the standard three dimensions manually.
+        const dims = {
+          overworld:  { name: 'overworld',  minY: -64, height: 384 },
+          the_nether: { name: 'the_nether', minY: 0,   height: 256 },
+          the_end:    { name: 'the_end',    minY: 0,   height: 256 }
+        }
+
+        // prismarine-registry's canonical properties
+        bot.registry.dimensionsByName = { ...dims }
+        bot.registry.dimensionsById = {
+          0:   dims.overworld,
+          '-1': dims.the_nether,
+          1:   dims.the_end
+        }
+
+        // Mineflayer's game.js also expects dimensionsArray
+        bot.registry.dimensionsArray = []
+        bot.registry.dimensionsArray[0]  = dims.overworld
+        bot.registry.dimensionsArray[-1] = dims.the_nether
+        bot.registry.dimensionsArray[1]  = dims.the_end
+
+        return
+      }
+    }
+
+    // For all other registries, filter out entries without NBT
+    // to avoid the prismarine-nbt crash.
+    const validEntries = codec.entries.filter(e => e.value !== undefined && e.value !== null)
+    if (validEntries.length === 0) return
+    return originalLoad({ ...codec, entries: validEntries })
+  }
 })
 
 bot.on('chat', (username, message) => {
@@ -17,6 +62,5 @@ bot.on('chat', (username, message) => {
   bot.chat(message)
 })
 
-// Log errors and kick reasons:
 bot.on('kicked', console.log)
 bot.on('error', console.log)

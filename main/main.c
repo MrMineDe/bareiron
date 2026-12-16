@@ -113,7 +113,7 @@ int main()
 		resetPlayerData(i);
 		players[i].state = CSTATE_NONE;
 		players[i].fd = FD_NOT_IN_USE;
-		players[i].client_loading = true; // TODO NOW test if this has bad side effects
+		players[i].client_loading = true;
 	}
 
 	/**
@@ -142,7 +142,6 @@ int main()
 				printf("New client, fd: %d, pi: %d\n", players[i].fd, i);
 				const int flags = fcntl(players[i].fd, F_GETFL, 0);
 				fcntl(players[i].fd, F_SETFL, flags | O_NONBLOCK);
-				client_count++;
 			}
 			break;
 		}

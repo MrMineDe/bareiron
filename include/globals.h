@@ -132,13 +132,6 @@ constexpr bool SEND_BRAND = true;
 // tickrates, consider disabling SCALE_MOVEMENT_UPDATES_TO_PLAYER_COUNT too.
 constexpr bool BROADCAST_ALL_MOVEMENT = true;
 
-// If defined, scales the frequency at which player movement updates are
-// broadcast based on the amount of players, reducing overhead for higher
-// player counts. For very many players, makes movement look jittery.
-// It is not recommended to use this if BROADCAST_ALL_MOVEMENT is disabled
-// on low tickrates, as that might drastically decrease the update rate.
-constexpr bool SCALE_MOVEMENT_UPDATES_TO_PLAYER_COUNT = true;
-
 // If defined, calculates fluid flow when blocks are updated near fluids
 // Somewhat computationally expensive and potentially unstable
 constexpr bool DO_FLUID_FLOW = true;
@@ -203,8 +196,6 @@ constexpr uint8_t motd_len = sizeof(motd) - 1;
 constexpr char	brand[]	  = { "bareiron" };
 constexpr uint8_t brand_len = sizeof(brand) - 1;
 
-extern uint16_t client_count;
-
 typedef struct {
 	short	x;
 	short	z;
@@ -225,7 +216,6 @@ typedef struct {
 	short	z;
 	short	visited_x[VISITED_HISTORY];
 	short	visited_z[VISITED_HISTORY];
-	uint16_t packets_since_update[SCALE_MOVEMENT_UPDATES_TO_PLAYER_COUNT ? 1 : 0]; // This is an gcc extension, that allows this to be a "conditional member"
 	int8_t	 yaw;
 	int8_t	 pitch;
 	uint8_t	 grounded_y;

@@ -46,7 +46,7 @@ void	 handlePlayerUseItem(uint8_t pi, short x, short y, short z, uint8_t face);
 void checkFluidUpdate(short x, uint8_t y, short z, uint8_t block);
 
 void spawnMob(const enum Entity type, const short x, const uint8_t y, const short z, const uint8_t health);
-void interactEntity(int entity_id, int interactor_id);
+void interactEntity(int entity_id, uint8_t pi);
 void hurtEntity(int entity_id, int attacker_id, uint8_t damage_type, uint8_t damage);
 void handleServerTick(int64_t time_since_last_tick);
 

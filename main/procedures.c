@@ -128,7 +128,7 @@ void handlePlayerDisconnect(const uint8_t pi)
 		// TODO NOW handle errors here
 		sc_systemChat(j, (char *)recv_buffer, 14 + player_name_len);
 		// Remove leaving player's entity
-		sc_removeEntity(j, players[pi].fd);
+		sc_removeEntity(j, pi);
 	}
 }
 
@@ -162,7 +162,6 @@ void disconnectClient(uint8_t const pi, const int cause)
 {
 	if (players[pi].fd == FD_NOT_IN_USE)
 		return;
-	client_count--; // TODO NOW ??
 	players[pi].state = CSTATE_NONE;
 	handlePlayerDisconnect(pi);
 	close(players[pi].fd);
@@ -370,6 +369,11 @@ void spawnPlayer(const uint8_t pi)
 	sc_synchronizePlayerPosition(pi, spawn_x, spawn_y, spawn_z, spawn_yaw,
 				     spawn_pitch);
 
+	// TODO investigate why this is not needed in the original bareiron
+	// for(int i=0; i < MAX_PLAYERS; i++) {
+	// 	sc_teleportEntity(i, pi, spawn_x, spawn_y, spawn_z, spawn_yaw, spawn_pitch);
+	// }
+
 	task_yield(); // Check task timer between packets
 }
 
@@ -403,7 +407,7 @@ void broadcastPlayerMetadata(const uint8_t pi)
 		if (players[i].client_loading)
 			continue;
 
-		sc_setEntityMetadata(pi, players[i].fd, metadata, 2);
+		sc_setEntityMetadata(i, pi, metadata, 2);
 	}
 }
 
@@ -444,7 +448,7 @@ void broadcastMobMetadata(const uint8_t pi, const int entity_id)
 			if (players[i].client_loading)
 				continue;
 
-			sc_setEntityMetadata(pi, entity_id, metadata, length);
+			sc_setEntityMetadata(i, entity_id, metadata, length);
 		}
 	} else {
 		sc_setEntityMetadata(pi, entity_id, metadata, length);
@@ -1280,8 +1284,7 @@ void handlePlayerUseItem(uint8_t pi, short x, short y, short z, const uint8_t fa
 
 	// If the selected slot doesn't hold any items, exit
 	if (*count == 0)
-		(*count)++; // TODO NOW remove
-		// return;
+		return;
 
 	// Check special item handling
 	if (*item == I_bone_meal) {
@@ -1412,7 +1415,6 @@ void spawnMob(const enum Entity type, const short x, const uint8_t y, const shor
 		for (int j = 0; j < MAX_PLAYERS; j++) {
 			if (players[j].fd == FD_NOT_IN_USE)
 				continue;
-			printf("spawning MOB! (type: %d, pi: %d)\n", mob_data[i].type, j); // TODO NOW remove
 			sc_spawnEntity(
 				j,
 				-2 - i, // Use negative IDs to avoid conflicts with player IDs
@@ -1430,7 +1432,7 @@ void spawnMob(const enum Entity type, const short x, const uint8_t y, const shor
 	}
 }
 
-void interactEntity(const int entity_id, const int pi)
+void interactEntity(const int entity_id, const uint8_t pi)
 {
 	const int mob_index = -entity_id - 2;
 	if (mob_index < 0 || mob_index >= MAX_MOBS)
@@ -1624,9 +1626,10 @@ void interactEntity(const int entity_id, const int pi)
 
 void hurtEntity(const int hurt_id, const int attacker_id, const uint8_t damage_type, uint8_t damage)
 {
-	if (attacker_id > 0) { // Attacker is a player
-		if (players[attacker_id].attack_cooldown)
+	if (attacker_id >= 0) { // Attacker is a player
+		if (players[attacker_id].attack_cooldown) {
 			return;
+		}
 
 		// Scale damage based on held item
 		const uint16_t held_item = players[attacker_id].inventory_items[players[attacker_id].hotbar];
@@ -1650,10 +1653,11 @@ void hurtEntity(const int hurt_id, const int attacker_id, const uint8_t damage_t
 	// Whether this attack caused the target entity to die
 	bool entity_died = false;
 
-	if (hurt_id > 0) { // The attacked entity is a player
+	if (hurt_id >= 0) { // The attacked entity is a player
 		// Don't continue if the player is already dead
-		if (players[hurt_id].health == 0)
+		if (players[hurt_id].health == 0) {
 			return;
+		}
 
 		// Calculate damage reduction from player's armor
 		const uint8_t defense = getPlayerDefensePoints(hurt_id);
@@ -1692,7 +1696,7 @@ void hurtEntity(const int hurt_id, const int attacker_id, const uint8_t damage_t
 				strcpy((char *)recv_buffer + player_name_len,
 				       " was slain by a mob");
 				recv_buffer[player_name_len + 19] = '\0';
-			} else if (attacker_id > 0) {
+			} else if (attacker_id >= 0) {
 				// Killed by a player
 				strcpy((char *)recv_buffer + player_name_len, " was slain by ");
 				strcpy((char *)recv_buffer + player_name_len + 14, players[attacker_id].name);
@@ -1737,7 +1741,7 @@ void hurtEntity(const int hurt_id, const int attacker_id, const uint8_t damage_t
 			entity_died = true;
 
 			// Handle mob drops
-			if (attacker_id > 0) {
+			if (attacker_id >= 0) {
 				switch (mob->type) {
 				case E_chicken:
 					givePlayerItem(attacker_id, I_chicken, 1);
@@ -1830,7 +1834,7 @@ void handleServerTick(const int64_t time_since_last_tick)
 		// Tick damage from lava
 		const uint8_t block = getBlockAt(players[i].x, players[i].y, players[i].z);
 		if (block >= B_lava && block < B_lava + 4) {
-			hurtEntity(players[i].fd, -1, D_lava, 8);
+			hurtEntity(i, -1, D_lava, 8);
 		}
 		// Tick damage from a cactus block if one is under/inside or around the player.
 		if (ENABLE_CACTUS_DAMAGE && (block == B_cactus ||
@@ -1838,7 +1842,7 @@ void handleServerTick(const int64_t time_since_last_tick)
 		    getBlockAt(players[i].x - 1, players[i].y, players[i].z) == B_cactus ||
 		    getBlockAt(players[i].x, players[i].y, players[i].z + 1) == B_cactus ||
 		    getBlockAt(players[i].x, players[i].y, players[i].z - 1) == B_cactus))
-			hurtEntity(players[i].fd, -1, D_cactus, 4);
+			hurtEntity(i, -1, D_cactus, 4);
 		// Heal from saturation if player is able and has enough food
 		if (players[i].health >= 20 || players[i].health == 0)
 			continue;
@@ -1930,18 +1934,18 @@ void handleServerTick(const int64_t time_since_last_tick)
 
 		// Find the player closest to this mob
 		// TODO refactor this whole logic (Mob AI) and seperate it into a function
-		const PlayerData *closest_player = &players[0];
+		uint8_t closest_pi = 0;
 		uint32_t    closest_dist   = 2147483647;
 		for (int j = 0; j < MAX_PLAYERS; j++) {
 			if (players[j].fd == FD_NOT_IN_USE)
 				continue;
-			if (players[j].client_loading) // TODO NOW test, is this addition correct?
+			if (players[j].client_loading)
 				continue;
 			uint16_t curr_dist = (abs(mob_data[i].x - players[j].x) +
 					      abs(mob_data[i].z - players[j].z));
 			if (curr_dist < closest_dist) {
 				closest_dist   = curr_dist;
-				closest_player = &players[j];
+				closest_pi = j;
 			}
 		}
 
@@ -1982,38 +1986,38 @@ void handleServerTick(const int64_t time_since_last_tick)
 		} else { // Hostile mob movement handling
 
 			// If we're already next to the player, hurt them and skip movement
-			if (closest_dist < 3 && abs(old_y - closest_player->y) < 2) {
-				hurtEntity(closest_player->fd, entity_id, D_generic, 6);
+			if (closest_dist < 3 && abs(old_y - players[closest_pi].y) < 2) {
+				hurtEntity(closest_pi, entity_id, D_generic, 6);
 				continue;
 			}
 
 			// Move towards the closest player on 8 axis
 			// The condition nesting ensures a correct yaw at 45 degree turns
-			if (closest_player->x < old_x) {
+			if (players[closest_pi].x < old_x) {
 				new_x -= 1;
 				yaw = 64;
-				if (closest_player->z < old_z) {
+				if (players[closest_pi].z < old_z) {
 					new_z -= 1;
 					yaw += 32;
-				} else if (closest_player->z > old_z) {
+				} else if (players[closest_pi].z > old_z) {
 					new_z += 1;
 					yaw -= 32;
 				}
-			} else if (closest_player->x > old_x) {
+			} else if (players[closest_pi].x > old_x) {
 				new_x += 1;
 				yaw = 192;
-				if (closest_player->z < old_z) {
+				if (players[closest_pi].z < old_z) {
 					new_z -= 1;
 					yaw -= 32;
-				} else if (closest_player->z > old_z) {
+				} else if (players[closest_pi].z > old_z) {
 					new_z += 1;
 					yaw += 32;
 				}
 			} else {
-				if (closest_player->z < old_z) {
+				if (players[closest_pi].z < old_z) {
 					new_z -= 1;
 					yaw = 128;
-				} else if (closest_player->z > old_z) {
+				} else if (players[closest_pi].z > old_z) {
 					new_z += 1;
 					yaw = 0;
 				}
@@ -2048,8 +2052,8 @@ void handleServerTick(const int64_t time_since_last_tick)
 		      !isPassableBlock(getBlockAt(new_x, new_y + 2, new_z))))) {
 			// We know that movement along just one axis is fine thanks to the
 			// checks above, pick one based on proximity.
-			const int dist_x = abs(old_x - closest_player->x);
-			const int dist_z = abs(old_z - closest_player->z);
+			const int dist_x = abs(old_x - players[closest_pi].x);
+			const int dist_z = abs(old_z - players[closest_pi].z);
 			if (dist_x < dist_z)
 				new_z = old_z;
 			else
@@ -2123,7 +2127,7 @@ void broadcastChestUpdate(const uint8_t orig_pi, const uint8_t *const storage_pt
 		if (memcmp(players[i].craft_items, &storage_ptr, sizeof(storage_ptr)) != 0)
 			continue;
 		// Send slot update packet
-		sc_setContainerSlot(players[i].fd , 2, slot, count, item);
+		sc_setContainerSlot(i , 2, slot, count, item);
 	}
 
 	if (SYNC_WORLD_TO_DISK && DISK_SYNC_BLOCKS_ON_INTERVAL)

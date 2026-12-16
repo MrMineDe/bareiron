@@ -241,18 +241,6 @@ bool cs_movePlayerStatusOnly(const uint8_t pi, const enum PacketIdPlay id) {
 			players[pi].movement_update_cooldown = true;
 	}
 
-	// If applicable, broadcast only every client_count-th movement update
-	if (SCALE_MOVEMENT_UPDATES_TO_PLAYER_COUNT) {
-		if (++players[pi].packets_since_update[0] < client_count) {
-			should_broadcast = false;
-		} else {
-			// Note that this does not explicitly set should_broadcast to true
-			// This allows the above BROADCAST_ALL_MOVEMENT check to compound
-			// Whether that's ever favorable is up for debate
-			players[pi].packets_since_update[0] = 0;
-		}
-	}
-
 	if (should_broadcast) {
 		// If the packet had no rotation data, calculate it from player data
 		if (id == 0x1D) {
@@ -351,7 +339,7 @@ bool cs_movePlayerStatusOnly(const uint8_t pi, const enum PacketIdPlay id) {
 
 	const uint32_t r = fast_rand();
 	// One in every 4 new chunks spawns a mob
-	if ((r & 2) == 0) { // TODO NOW revert to 4
+	if ((r & 4) == 0) {
 		// The mob is placed in the middle of the new chunk row,
 		// at a random position within the chunk
 		const short mob_x = (_x + dx * VIEW_DISTANCE) * 16 + ((r >> 4) & 15);
@@ -1176,7 +1164,7 @@ bool sc_setEntityMetadata(const uint8_t pi, const int id, const EntityData *cons
 int sc_spawnEntityPlayer(const uint8_t pi, const uint8_t spawn_pi)
 {
 	// TODO investigate why fd is EntityID
-	return sc_spawnEntity(pi, players[spawn_pi].fd, players[spawn_pi].uuid, E_player,
+	return sc_spawnEntity(pi, spawn_pi, players[spawn_pi].uuid, E_player,
 			      players[spawn_pi].x > 0 ? (double)players[spawn_pi].x + 0.5 : (double)players[spawn_pi].x - 0.5,
 			      players[spawn_pi].y,
 			      players[spawn_pi].z > 0 ? (double)players[spawn_pi].z + 0.5 : (float)players[spawn_pi].z - 0.5,
