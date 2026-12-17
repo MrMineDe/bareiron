@@ -30,9 +30,9 @@ int32_t readVarInt(const uint8_t pi)
 	return value;
 }
 
-int sizeVarInt(uint32_t value)
+uint8_t sizeVarInt(uint32_t value)
 {
-	int size = 1;
+	uint8_t size = 1;
 	while ((value & ~SEGMENT_BITS) != 0) {
 		value >>= 7;
 		size++;
@@ -40,15 +40,15 @@ int sizeVarInt(uint32_t value)
 	return size;
 }
 
-bool writeVarInt(const uint8_t pi, uint32_t value)
+void writeVarInt(const uint8_t pi, uint32_t value)
 {
 	while (true) {
 		if ((value & ~SEGMENT_BITS) == 0) {
-			return writeByte(pi, value) == -1;
+			writeByte(pi, value);
+			return;
 		}
 
-		if (writeByte(pi, (value & SEGMENT_BITS) | CONTINUE_BIT) == -1)
-			return EXIT_FAILURE;
+		writeByte(pi, (value & SEGMENT_BITS) | CONTINUE_BIT);
 
 		value >>= 7;
 	}

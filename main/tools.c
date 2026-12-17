@@ -65,7 +65,7 @@ ssize_t recv_all(const uint8_t pi, void *const buf, const size_t n, const bool r
 			if (errno == EAGAIN || errno == EWOULDBLOCK) {
 				// handle network timeout
 				if (get_program_time() - last_update_time > NETWORK_TIMEOUT_TIME) {
-					disconnectClient(players[pi].fd, -1);
+					disconnectClient(pi, -1);
 					return -1;
 				}
 				task_yield();
@@ -87,9 +87,9 @@ ssize_t recv_all(const uint8_t pi, void *const buf, const size_t n, const bool r
 	return total; // got exactly n bytes
 }
 
-ssize_t send_all(uint8_t const pi, const void *const buf, const ssize_t len)
+void send_all(uint8_t const pi, const void *const buf, const ssize_t len)
 {
-	if (players[pi].fd == FD_NOT_IN_USE) return -1;
+	if (players[pi].fd == FD_NOT_IN_USE) return;
 
 	// Treat any input buffer as *uint8_t for simplicity
 	const uint8_t *p    = (const uint8_t *)buf;
@@ -107,26 +107,23 @@ ssize_t send_all(uint8_t const pi, const void *const buf, const ssize_t len)
 			last_update_time = get_program_time();
 			continue;
 		}
-		if (n == 0) { // connection was closed, treat this as an error
-			errno = ECONNRESET;
-			return -1;
-		}
 		// not yet ready to transmit, try again
 		if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
 			// handle network timeout
 			if (get_program_time() - last_update_time > NETWORK_TIMEOUT_TIME) {
 				close(players[pi].fd);
 				players[pi].fd = FD_NOT_IN_USE;
-				// disconnectClient(&client_fd, -2);
-				return -1;
+				return;
 			}
 			task_yield();
 			continue;
 		}
-		return -1; // real error
+		if (n <= 0) { // connection was closed, treat this as an error
+			close(players[pi].fd);
+			players[pi].fd = FD_NOT_IN_USE;
+			return;
+		}
 	}
-
-	return sent;
 }
 
 void discard_all(const uint8_t pi, size_t remaining, uint8_t require_first)
@@ -143,38 +140,38 @@ void discard_all(const uint8_t pi, size_t remaining, uint8_t require_first)
 	}
 }
 
-ssize_t writeByte(uint8_t pi, const uint8_t byte)
+void writeByte(uint8_t pi, const uint8_t byte)
 {
-	return send_all(pi, &byte, 1);
+	send_all(pi, &byte, 1);
 }
-ssize_t writeUint16(uint8_t pi, const uint16_t num)
+void writeUint16(uint8_t pi, const uint16_t num)
 {
 	const uint16_t be = htons(num);
-	return send_all(pi, &be, sizeof(be));
+	send_all(pi, &be, sizeof(be));
 }
-ssize_t writeUint32(uint8_t pi, const uint32_t num)
+void writeUint32(uint8_t pi, const uint32_t num)
 {
 	const uint32_t be = htonl(num);
-	return send_all(pi, &be, sizeof(be));
+	send_all(pi, &be, sizeof(be));
 }
-ssize_t writeUint64(const uint8_t pi, const uint64_t num)
+void writeUint64(const uint8_t pi, const uint64_t num)
 {
 	const uint64_t be = htonll(num);
-	return send_all(pi, &be, sizeof(be));
+	send_all(pi, &be, sizeof(be));
 }
-ssize_t writeFloat(uint8_t pi, const float num)
+void writeFloat(uint8_t pi, const float num)
 {
 	uint32_t bits;
 	memcpy(&bits, &num, sizeof(bits));
 	bits = htonl(bits);
-	return send_all(pi, &bits, sizeof(bits));
+	send_all(pi, &bits, sizeof(bits));
 }
-ssize_t writeDouble(uint8_t pi, const double num)
+void writeDouble(uint8_t pi, const double num)
 {
 	uint64_t bits;
 	memcpy(&bits, &num, sizeof(bits));
 	bits = htonll(bits);
-	return send_all(pi, &bits, sizeof(bits));
+	send_all(pi, &bits, sizeof(bits));
 }
 
 uint8_t readByte(const uint8_t pi)

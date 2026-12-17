@@ -115,7 +115,7 @@ constexpr bool DISK_SYNC_BLOCKS_ON_INTERVAL = false;
 // Time in microseconds to spend waiting for data transmission before
 // timing out. Default is 15s, which leaves 5s to prevent starving other
 // clients from Keep Alive packets.
-constexpr int32_t NETWORK_TIMEOUT_TIME = 15000000;
+constexpr int32_t NETWORK_TIMEOUT_TIME = 5000000;
 
 // Size of the receive buffer for incoming string data
 constexpr int16_t MAX_RECV_BUF_LEN = 256;
@@ -157,7 +157,7 @@ constexpr bool ENABLE_PICKUP_ANIMATION = true;
 constexpr bool ENABLE_CACTUS_DAMAGE = true;
 
 // If defined, logs unrecognized packet IDs
-constexpr bool DEV_LOG_UNKNOWN_PACKETS = false;
+constexpr bool DEV_LOG_UNKNOWN_PACKETS = true;
 
 // If defined, logs cases when packet length doesn't match parsed byte count
 constexpr bool DEV_LOG_LENGTH_DISCREPANCY = true;

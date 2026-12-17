@@ -44,6 +44,7 @@ static void handlePacketBroken(const uint8_t pi, const int length, const uint8_t
 // This function returns the new pi. handlePacketStatus can change pi
 uint8_t handlePacket(uint8_t pi, const int length, const uint8_t packet_id, const enum CLIENT_STATE state) 
 {
+	printf("handling packet: pi: %d, len: %d, pid: %d, state: %d\n", pi, length, packet_id, state);
 	switch (state) {
 	case CSTATE_NONE: {
 		const enum PacketIdHandshake id = packet_id;
@@ -121,7 +122,7 @@ static inline uint8_t handlePacketLogin(uint8_t pi, const int length, const enum
 	} case PL_custom_query_answer: {
 		break;
 	} case PL_login_acknowledged: {
-		printf("Client Acknowledged Login\n\n");
+		printf("Client Acknowledged Login\n");
 		players[pi].state = CSTATE_CONFIGURATION;
 		break;
 	} case PL_cookie_response: {
@@ -136,12 +137,12 @@ static inline uint8_t handlePacketLogin(uint8_t pi, const int length, const enum
 static inline void handlePacketConfiguration(const uint8_t pi, const int length, const enum PacketIdConfiguration id) {
 	switch(id) {
 	case PC_client_information: {
-		if(cs_clientInformation(pi)) return; // TODO error handling
-		if(sc_knownPacks(pi)) return;
-		if(sc_registries(pi)) return;
+		cs_clientInformation(pi);
+		sc_knownPacks(pi);
+		sc_registries(pi);
 
 		if (SEND_BRAND)
-		        if(sc_sendPluginMessage(pi, "minecraft:brand", (uint8_t *)brand, brand_len)) return;
+		        sc_sendPluginMessage(pi, "minecraft:brand", (uint8_t *)brand, brand_len);
 
 		break;
 	} case PC_cookie_response: {
@@ -150,7 +151,7 @@ static inline void handlePacketConfiguration(const uint8_t pi, const int length,
 		cs_pluginMessage(pi);
 		break;
 	} case PC_finish_configuration: {
-		printf("Client Acknowledged Configuration\n\n");
+		printf("Client Acknowledged Configuration\n");
 
 		// Enter client into "play" state
 		players[pi].state = CSTATE_PLAY;
@@ -196,7 +197,7 @@ static inline void handlePacketConfiguration(const uint8_t pi, const int length,
 		break;
 	} case PC_select_known_packs: {
 		printf("Received Client's Known Packs\n");
-		printf("  Finishing configuration\n\n");
+		printf("  Finishing configuration\n");
 		sc_finishConfiguration(pi);
 		break;
 	} case PC_custom_click_action: {
@@ -365,7 +366,10 @@ static inline void handlePacketBroken(const uint8_t pi, const int length, const 
 		fputs("Unknown packet: 0x", stdout);
 		if (id < 16)
 			fputs("0", stdout);
-		printf("%X, length: %d, state: %d\n\n", id, length, state);
+		printf("%X, length: %d, state: %d\n", id, length, state);
 	}
+	printf("discarding...");
+	fflush(stdout);
 	discard_all(pi, length, false);
+	printf("done\n");
 }

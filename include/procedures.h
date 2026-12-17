@@ -40,6 +40,7 @@ uint8_t	 getItemStackSize(uint16_t item);
 
 uint16_t getMiningResult(uint16_t held_item, uint8_t block);
 void	 bumpToolDurability(uint8_t pi);
+bool handlePlayerEating(const uint8_t pi, const uint8_t just_check);
 void	 handlePlayerAction(uint8_t pi, int action, short x, short y, short z);
 void	 handlePlayerUseItem(uint8_t pi, short x, short y, short z, uint8_t face);
 
@@ -48,14 +49,13 @@ void checkFluidUpdate(short x, uint8_t y, short z, uint8_t block);
 void spawnMob(const enum Entity type, const short x, const uint8_t y, const short z, const uint8_t health);
 void interactEntity(int entity_id, uint8_t pi);
 void hurtEntity(int entity_id, int attacker_id, uint8_t damage_type, uint8_t damage);
-void handleServerTick(int64_t time_since_last_tick);
 
 void broadcastChestUpdate(uint8_t orig_pi, const uint8_t *storage_ptr, uint16_t item, uint8_t count,
 			  uint8_t slot);
 
-ssize_t writeEntityData(uint8_t pi, const EntityData *data);
+void writeEntityData(uint8_t pi, const EntityData *data);
 
-int sizeEntityData(const EntityData *data);
-int sizeEntityMetadata(const EntityData *metadata, size_t length);
+uint8_t sizeEntityData(const EntityData *data);
+uint32_t sizeEntityMetadata(const EntityData *metadata, size_t length);
 
 #endif

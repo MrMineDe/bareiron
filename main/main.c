@@ -31,6 +31,7 @@
 #include "serialize.h"
 #include "tools.h"
 #include "handle_packets.h"
+#include "tick.h"
 
 int start_server()
 {
@@ -87,7 +88,7 @@ void world_init()
 	printf("\nRNG seed (hashed): ");
 	for (int i = 3; i >= 0; i--)
 		printf("%X", (unsigned int)((rng_seed >> (8 * i)) & 255));
-	printf("\n\n");
+	printf("\n");
 
 	// Initialize block changes entries as unallocated
 	for (int i = 0; i < MAX_BLOCK_CHANGES; i++) {
@@ -98,6 +99,48 @@ void world_init()
 	if (SYNC_WORLD_TO_DISK && initSerializer())
 		exit(EXIT_FAILURE);
 }
+
+void handle_beeffeed(const uint8_t pi) {
+	// Received BEEF packet, dump world data and disconnect
+	if (recv_buffer[0] == 0xBE && recv_buffer[1] == 0xEF &&
+			players[pi].state == CSTATE_NONE) {
+		// Send block changes and player data back to back
+		// The client is expected to know (or calculate) the size of these buffers
+		send_all(pi, block_changes, sizeof(block_changes));
+		send_all(pi, players, sizeof(players));
+		// Flush the socket and receive everything left on the wire
+		shutdown(pi, SHUT_WR);
+		recv_all(pi, recv_buffer, sizeof(recv_buffer), false);
+		// Kick the client
+		disconnectClient(pi, 6);
+		return;
+	}
+	// Received FEED packet, load world data from socket and disconnect
+	if (recv_buffer[0] == 0xFE && recv_buffer[1] == 0xED &&
+			players[pi].state == CSTATE_NONE) {
+		// Consume 0xFEED bytes (previous read was just a peek)
+		recv_all(pi, recv_buffer, 2, false);
+		// Write full buffers straight into memory
+		recv_all(pi, block_changes, sizeof(block_changes), false);
+		recv_all(pi, players, sizeof(players), false);
+		// Recover block_changes_count
+		for (int i = 0; i < MAX_BLOCK_CHANGES; i++) {
+			if (block_changes[i].block == B_unallocated)
+				continue;
+			if (block_changes[i].block == B_chest)
+				i += 14;
+			if (i >= block_changes_count)
+				block_changes_count = i + 1;
+		}
+		// Update data on disk
+		if (SYNC_WORLD_TO_DISK) writeBlockChangesToDisk(0, block_changes_count);
+		if (SYNC_WORLD_TO_DISK) writePlayerDataToDisk();
+		// Kick the client
+		disconnectClient(pi, 7);
+		return;
+	}
+}
+
 
 int main()
 {
@@ -142,6 +185,8 @@ int main()
 				printf("New client, fd: %d, pi: %d\n", players[i].fd, i);
 				const int flags = fcntl(players[i].fd, F_GETFL, 0);
 				fcntl(players[i].fd, F_SETFL, flags | O_NONBLOCK);
+				players[i].client_loading = true;
+				players[i].flagval_16 = 0;
 			}
 			break;
 		}
@@ -156,7 +201,7 @@ int main()
 		// Handle periodic events (server ticks)
 		const int64_t time_since_last_tick = get_program_time() - last_tick_time;
 		if (time_since_last_tick > TIME_BETWEEN_TICKS) {
-			handleServerTick(time_since_last_tick);
+			serverTick(time_since_last_tick);
 			last_tick_time = get_program_time();
 		}
 
@@ -173,46 +218,7 @@ int main()
 			continue;
 		}
 		// Handle 0xBEEF and 0xFEED packets for dumping/uploading world data
-		if (DEV_ENABLE_BEEF_DUMPS) {
-			// Received BEEF packet, dump world data and disconnect
-			if (recv_buffer[0] == 0xBE && recv_buffer[1] == 0xEF &&
-					players[pi].state == CSTATE_NONE) {
-				// Send block changes and player data back to back
-				// The client is expected to know (or calculate) the size of these buffers
-				send_all(pi, block_changes, sizeof(block_changes));
-				send_all(pi, players, sizeof(players));
-				// Flush the socket and receive everything left on the wire
-				shutdown(pi, SHUT_WR);
-				recv_all(pi, recv_buffer, sizeof(recv_buffer), false);
-				// Kick the client
-				disconnectClient(pi, 6);
-				continue;
-			}
-			// Received FEED packet, load world data from socket and disconnect
-			if (recv_buffer[0] == 0xFE && recv_buffer[1] == 0xED &&
-					players[pi].state == CSTATE_NONE) {
-				// Consume 0xFEED bytes (previous read was just a peek)
-				recv_all(pi, recv_buffer, 2, false);
-				// Write full buffers straight into memory
-				recv_all(pi, block_changes, sizeof(block_changes), false);
-				recv_all(pi, players, sizeof(players), false);
-				// Recover block_changes_count
-				for (int i = 0; i < MAX_BLOCK_CHANGES; i++) {
-					if (block_changes[i].block == B_unallocated)
-						continue;
-					if (block_changes[i].block == B_chest)
-						i += 14;
-					if (i >= block_changes_count)
-						block_changes_count = i + 1;
-				}
-				// Update data on disk
-				if (SYNC_WORLD_TO_DISK) writeBlockChangesToDisk(0, block_changes_count);
-				if (SYNC_WORLD_TO_DISK) writePlayerDataToDisk();
-				// Kick the client
-				disconnectClient(pi, 7);
-				continue;
-			}
-		}
+		if (DEV_ENABLE_BEEF_DUMPS) handle_beeffeed(pi);
 
 		// Read packet length
 		const int length = readVarInt(pi);
@@ -235,6 +241,8 @@ int main()
 		}
 		// Handle packet data
 		pi = handlePacket(pi, length - sizeVarInt(packet_id), packet_id, state);
+		if (players[pi].fd == FD_NOT_IN_USE)
+			disconnectClient(pi, 4);
 		if (recv_count == 0 ||
 		    (recv_count == -1 && errno != EAGAIN && errno != EWOULDBLOCK)) {
 			disconnectClient(pi, 4);
@@ -262,7 +270,7 @@ static void wifi_event_handler(void *const arg, const esp_event_base_t event_bas
 	} else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
 		esp_wifi_connect();
 	} else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
-		printf("Got IP, starting server...\n\n");
+		printf("Got IP, starting server...\n");
 		xTaskCreate(bareiron_main, "bareiron", 4096, NULL, 5, NULL);
 	}
 }

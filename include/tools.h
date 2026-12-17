@@ -16,15 +16,15 @@ static inline int div_floor(int a, int b)
 
 extern uint64_t total_bytes_received;
 ssize_t		recv_all(uint8_t pi, void *buf, size_t n, bool require_first);
-ssize_t		send_all(uint8_t pi, const void *buf, ssize_t len);
+void send_all(uint8_t pi, const void *buf, ssize_t len);
 void		discard_all(uint8_t pi, size_t remaining, uint8_t require_first);
 
-ssize_t writeByte(uint8_t pi, uint8_t byte);
-ssize_t writeUint16(uint8_t pi, uint16_t num);
-ssize_t writeUint32(uint8_t pi, uint32_t num);
-ssize_t writeUint64(uint8_t pi, uint64_t num);
-ssize_t writeFloat(uint8_t pi, float num);
-ssize_t writeDouble(uint8_t pi, double num);
+void writeByte(uint8_t pi, uint8_t byte);
+void writeUint16(uint8_t pi, uint16_t num);
+void writeUint32(uint8_t pi, uint32_t num);
+void writeUint64(uint8_t pi, uint64_t num);
+void writeFloat(uint8_t pi, float num);
+void writeDouble(uint8_t pi, double num);
 
 uint8_t	 readByte(uint8_t pi);
 uint16_t readUint16(uint8_t pi);

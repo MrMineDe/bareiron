@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
+#include <assert.h>
 
 #include "globals.h"
 #include "tools.h"
@@ -142,15 +143,10 @@ void handlePlayerJoin(const uint8_t pi)
 
 	// Inform other clients (and the joining client) of the player's name and entity
 	for (int i = 0; i < MAX_PLAYERS; i++) {
-		bool disconnected = false;
-		disconnected |= sc_systemChat(i, (char *)recv_buffer, 16 + player_name_len);
-		disconnected |= sc_playerInfoUpdateAddPlayer(i, pi);
-		if (i != pi) {
-			disconnected |= sc_spawnEntityPlayer(i, pi);
-		}
+		sc_systemChat(i, (char *)recv_buffer, 16 + player_name_len);
+		sc_playerInfoUpdateAddPlayer(i, pi);
 
-		if (disconnected)
-			disconnectClient(i, 0);
+		if (i != pi) sc_spawnEntityPlayer(i, pi);
 	}
 
 	// Clear "client loading" flag and fallback timer
@@ -165,7 +161,7 @@ void disconnectClient(uint8_t const pi, const int cause)
 	players[pi].state = CSTATE_NONE;
 	handlePlayerDisconnect(pi);
 	close(players[pi].fd);
-	printf("Disconnected client %d, cause: %d, errno: %d\n\n", players[pi].fd, cause, errno);
+	printf("Disconnected client %d, cause: %d, errno: %d\n", players[pi].fd, cause, errno);
 	players[pi].fd = FD_NOT_IN_USE;
 }
 
@@ -931,95 +927,6 @@ uint8_t getArmorItemSlot(const uint16_t item)
 	return 255;
 }
 
-// Handles the player eating their currently held item
-// Returns whether the operation was succesful (item was consumed)
-// If `just_check` is set to true, the item doesn't get consumed
-static uint8_t handlePlayerEating(const uint8_t pi, const uint8_t just_check)
-{
-	// Exit early if player is unable to eat
-	if (players[pi].hunger >= 20)
-		return false;
-
-	uint16_t *const held_item  = &players[pi].inventory_items[players[pi].hotbar];
-	uint8_t	 *const held_count = &players[pi].inventory_count[players[pi].hotbar];
-
-	// Exit early if player isn't holding anything
-	if (*held_item == 0 || *held_count == 0)
-		return false;
-
-	uint8_t	 food	    = 0;
-	uint16_t saturation = 0;
-
-	// The saturation ratio from vanilla to here is about 1:500
-	switch (*held_item) {
-	case I_chicken:
-		food	   = 2;
-		saturation = 600;
-		break;
-	case I_beef:
-		food	   = 3;
-		saturation = 900;
-		break;
-	case I_porkchop:
-		food	   = 3;
-		saturation = 300;
-		break;
-	case I_mutton:
-		food	   = 2;
-		saturation = 600;
-		break;
-	case I_cooked_chicken:
-		food	   = 6;
-		saturation = 3600;
-		break;
-	case I_cooked_beef:
-		food	   = 8;
-		saturation = 6400;
-		break;
-	case I_cooked_porkchop:
-		food	   = 8;
-		saturation = 6400;
-		break;
-	case I_cooked_mutton:
-		food	   = 6;
-		saturation = 4800;
-		break;
-	case I_rotten_flesh:
-		food	   = 4;
-		saturation = 0;
-		break;
-	case I_apple:
-		food	   = 4;
-		saturation = 1200;
-		break;
-	default:
-		break;
-	}
-
-	// If just checking the item, return before making any changes
-	if (just_check)
-		return food != 0;
-
-	// Apply saturation and food boost
-	players[pi].saturation += saturation;
-	players[pi].hunger += food;
-	if (players[pi].hunger > 20)
-		players[pi].hunger = 20;
-
-	// Consume held item
-	*held_count -= 1;
-	if (*held_count == 0)
-		*held_item = 0;
-
-	// Update the client of these changes
-	sc_entityEvent(pi, players[pi].fd, 9);
-	sc_setHealth(pi, players[pi].health, players[pi].hunger, players[pi].saturation);
-	sc_setContainerSlot(pi, 0, serverSlotToClientSlot(0, players[pi].hotbar),
-			    *held_count, *held_item);
-
-	return true;
-}
-
 // TODO remove recursion!
 void handleFluidMovement(const short x, const uint8_t y, const short z, const uint8_t fluid, const uint8_t block)
 {
@@ -1206,6 +1113,95 @@ void handlePlayerAction(const uint8_t pi, const int action, const short x, const
 		y_offset++;
 		block_above = getBlockAt(x, y + y_offset, z);
 	}
+}
+
+// Handles the player eating their currently held item
+// Returns whether the operation was succesful (item was consumed)
+// If `just_check` is set to true, the item doesn't get consumed
+bool handlePlayerEating(const uint8_t pi, const uint8_t just_check)
+{
+	// Exit early if player is unable to eat
+	if (players[pi].hunger >= 20)
+		return false;
+
+	uint16_t *const held_item  = &players[pi].inventory_items[players[pi].hotbar];
+	uint8_t	 *const held_count = &players[pi].inventory_count[players[pi].hotbar];
+
+	// Exit early if player isn't holding anything
+	if (*held_item == 0 || *held_count == 0)
+		return false;
+
+	uint8_t	 food	    = 0;
+	uint16_t saturation = 0;
+
+	// The saturation ratio from vanilla to here is about 1:500
+	switch (*held_item) {
+	case I_chicken:
+		food	   = 2;
+		saturation = 600;
+		break;
+	case I_beef:
+		food	   = 3;
+		saturation = 900;
+		break;
+	case I_porkchop:
+		food	   = 3;
+		saturation = 300;
+		break;
+	case I_mutton:
+		food	   = 2;
+		saturation = 600;
+		break;
+	case I_cooked_chicken:
+		food	   = 6;
+		saturation = 3600;
+		break;
+	case I_cooked_beef:
+		food	   = 8;
+		saturation = 6400;
+		break;
+	case I_cooked_porkchop:
+		food	   = 8;
+		saturation = 6400;
+		break;
+	case I_cooked_mutton:
+		food	   = 6;
+		saturation = 4800;
+		break;
+	case I_rotten_flesh:
+		food	   = 4;
+		saturation = 0;
+		break;
+	case I_apple:
+		food	   = 4;
+		saturation = 1200;
+		break;
+	default:
+		break;
+	}
+
+	// If just checking the item, return before making any changes
+	if (just_check)
+		return food != 0;
+
+	// Apply saturation and food boost
+	players[pi].saturation += saturation;
+	players[pi].hunger += food;
+	if (players[pi].hunger > 20)
+		players[pi].hunger = 20;
+
+	// Consume held item
+	*held_count -= 1;
+	if (*held_count == 0)
+		*held_item = 0;
+
+	// Update the client of these changes
+	sc_entityEvent(pi, players[pi].fd, 9);
+	sc_setHealth(pi, players[pi].health, players[pi].hunger, players[pi].saturation);
+	sc_setContainerSlot(pi, 0, serverSlotToClientSlot(0, players[pi].hotbar),
+			    *held_count, *held_item);
+
+	return true;
 }
 
 void handlePlayerUseItem(uint8_t pi, short x, short y, short z, const uint8_t face)
@@ -1783,334 +1779,6 @@ void hurtEntity(const int hurt_id, const int attacker_id, const uint8_t damage_t
 	}
 }
 
-// Simulates events scheduled for regular intervals
-// Takes the time since the last tick in microseconds as the only arguemnt
-void handleServerTick(const int64_t time_since_last_tick)
-{
-	// Update world time
-	world_time = (world_time + time_since_last_tick / 50000) % 24000;
-	// Increment server tick counter
-	server_ticks++;
-
-	// Update player events
-	for (int i = 0; i < MAX_PLAYERS; i++) {
-		if (players[i].fd == FD_NOT_IN_USE)
-			continue;
-		if (players[i].client_loading) {
-			// If 3 seconds (60 vanilla ticks) have passed, assume player has loaded
-			players[i].flagval_16++;
-			if (players[i].flagval_16 > (uint16_t)(3 * TICKS_PER_SECOND)) {
-				handlePlayerJoin(i);
-			} else
-				continue;
-		}
-		// Reset player attack cooldown
-		if (players[i].attack_cooldown) {
-			if (players[i].flagval_8 >= (uint8_t)(0.6f * TICKS_PER_SECOND)) {
-				players[i].attack_cooldown = false;
-				players[i].flagval_8 = 0;
-			} else
-				players[i].flagval_8++;
-		}
-		// Handle eating animation
-		if (players[i].eating) {
-			if (players[i].flagval_16 >= (uint16_t)(1.6f * TICKS_PER_SECOND)) {
-				handlePlayerEating(i, false);
-				players[i].eating = false;
-				players[i].flagval_16 = 0;
-			} else
-				players[i].flagval_16++;
-		}
-// Reset movement update cooldown if not broadcasting every update
-// Effectively ties player movement updates to the tickrate
-		if (!BROADCAST_ALL_MOVEMENT)
-			players[i].movement_update_cooldown = false;
-		// Below this, process events that happen once per second
-		if (server_ticks % (uint32_t)TICKS_PER_SECOND != 0)
-			continue;
-		// Send Keep Alive and Update Time packets
-		sc_keepAlive(i);
-		sc_updateTime(i, world_time);
-		// Tick damage from lava
-		const uint8_t block = getBlockAt(players[i].x, players[i].y, players[i].z);
-		if (block >= B_lava && block < B_lava + 4) {
-			hurtEntity(i, -1, D_lava, 8);
-		}
-		// Tick damage from a cactus block if one is under/inside or around the player.
-		if (ENABLE_CACTUS_DAMAGE && (block == B_cactus ||
-		    getBlockAt(players[i].x + 1, players[i].y, players[i].z) == B_cactus ||
-		    getBlockAt(players[i].x - 1, players[i].y, players[i].z) == B_cactus ||
-		    getBlockAt(players[i].x, players[i].y, players[i].z + 1) == B_cactus ||
-		    getBlockAt(players[i].x, players[i].y, players[i].z - 1) == B_cactus))
-			hurtEntity(i, -1, D_cactus, 4);
-		// Heal from saturation if player is able and has enough food
-		if (players[i].health >= 20 || players[i].health == 0)
-			continue;
-		if (players[i].hunger < 18)
-			continue;
-		if (players[i].saturation >= 600) {
-			players[i].saturation -= 600;
-			players[i].health++;
-		} else {
-			players[i].hunger--;
-			players[i].health++;
-		}
-		sc_setHealth(i, players[i].health, players[i].hunger, players[i].saturation);
-	}
-
-	// Perform regular checks for if it's time to write to disk
-	if (SYNC_WORLD_TO_DISK) writeDataToDiskOnInterval();
-
-	/**
-   * If the RNG seed ever hits 0, it'll never generate anything
-   * else. This is because the fast_rand function uses a simple
-   * XORshift. This isn't a common concern, so we only check for
-   * this periodically. If it does become zero, we reset it to
-   * the world seed as a good-enough fallback.
-   */
-	if (rng_seed == 0)
-		rng_seed = world_seed;
-
-	// Tick mob behavior
-	for (int i = 0; i < MAX_MOBS; i++) {
-		if (mob_data[i].type == 0)
-			continue;
-		const int entity_id = -2 - i;
-
-		// Handle deallocation on mob death
-		if (mob_data[i].health == 0) {
-			if (mob_data[i].y < (unsigned int)TICKS_PER_SECOND) {
-				mob_data[i].y++;
-				continue;
-			}
-			mob_data[i].type = 0;
-			for (int j = 0; j < MAX_PLAYERS; j++) {
-				if (players[j].fd == FD_NOT_IN_USE)
-					continue;
-				// Spawn death smoke particles
-				sc_entityEvent(j, entity_id, 60);
-				// Remove the entity from the client
-				sc_removeEntity(j, entity_id);
-			}
-			continue;
-		}
-
-		const uint8_t passive = (mob_data[i].type == E_chicken ||
-				   mob_data[i].type == E_cow ||
-				   mob_data[i].type == E_pig ||
-				   mob_data[i].type == E_sheep 
-		);
-		// Mob "panic" timer, set to 3 after being hit
-		// Currently has no effect on hostile mobs
-		const uint8_t panic = mob_data[i].panic_timer;
-
-		// Burn hostile mobs if above ground during sunlight
-		if (!passive && (world_time < 13000 || world_time > 23460) && mob_data[i].y > 48) {
-			hurtEntity(entity_id, -1, D_on_fire, 2);
-		}
-
-		const uint32_t r = fast_rand();
-
-		if (passive) {
-			if (panic) {
-				// If panicking, move randomly at up to 4 times per second
-				constexpr uint32_t ticks_per_panic = 1'000'000 / TIME_BETWEEN_TICKS / 4;
-				if (server_ticks % (ticks_per_panic ? ticks_per_panic : 1) != 0)
-					continue;
-				// Reset panic state after timer runs out
-				// Each panic timer tick takes one second
-				if (server_ticks % (uint32_t)TICKS_PER_SECOND == 0)
-					mob_data[i].panic_timer--;
-			} else {
-				// When not panicking, move idly once per 4 seconds on average
-				if (r % (4 * (unsigned int)TICKS_PER_SECOND) != 0)
-					continue;
-			}
-		} else {
-			// Update hostile mobs once per second
-			if (server_ticks % (uint32_t)TICKS_PER_SECOND != 0)
-				continue;
-		}
-
-		// Find the player closest to this mob
-		// TODO refactor this whole logic (Mob AI) and seperate it into a function
-		uint8_t closest_pi = 0;
-		uint32_t    closest_dist   = 2147483647;
-		for (int j = 0; j < MAX_PLAYERS; j++) {
-			if (players[j].fd == FD_NOT_IN_USE)
-				continue;
-			if (players[j].client_loading)
-				continue;
-			uint16_t curr_dist = (abs(mob_data[i].x - players[j].x) +
-					      abs(mob_data[i].z - players[j].z));
-			if (curr_dist < closest_dist) {
-				closest_dist   = curr_dist;
-				closest_pi = j;
-			}
-		}
-
-		// Despawn mobs past a certain distance from nearest player
-		if (closest_dist > MOB_DESPAWN_DISTANCE) {
-			mob_data[i].type = 0;
-			continue;
-		}
-
-		const short	old_x = mob_data[i].x, old_z = mob_data[i].z;
-		const uint8_t old_y = mob_data[i].y;
-
-		short	new_x = old_x, new_z = old_z;
-		uint8_t new_y = old_y, yaw = 0;
-
-		if (passive) { // Passive mob movement handling
-
-			// Move by one block on the X or Z axis
-			// Yaw is set to face in the direction of motion
-			if ((r >> 2) & 1) {
-				if ((r >> 1) & 1) {
-					new_x += 1;
-					yaw = 192;
-				} else {
-					new_x -= 1;
-					yaw = 64;
-				}
-			} else {
-				if ((r >> 1) & 1) {
-					new_z += 1;
-					yaw = 0;
-				} else {
-					new_z -= 1;
-					yaw = 128;
-				}
-			}
-
-		} else { // Hostile mob movement handling
-
-			// If we're already next to the player, hurt them and skip movement
-			if (closest_dist < 3 && abs(old_y - players[closest_pi].y) < 2) {
-				hurtEntity(closest_pi, entity_id, D_generic, 6);
-				continue;
-			}
-
-			// Move towards the closest player on 8 axis
-			// The condition nesting ensures a correct yaw at 45 degree turns
-			if (players[closest_pi].x < old_x) {
-				new_x -= 1;
-				yaw = 64;
-				if (players[closest_pi].z < old_z) {
-					new_z -= 1;
-					yaw += 32;
-				} else if (players[closest_pi].z > old_z) {
-					new_z += 1;
-					yaw -= 32;
-				}
-			} else if (players[closest_pi].x > old_x) {
-				new_x += 1;
-				yaw = 192;
-				if (players[closest_pi].z < old_z) {
-					new_z -= 1;
-					yaw -= 32;
-				} else if (players[closest_pi].z > old_z) {
-					new_z += 1;
-					yaw += 32;
-				}
-			} else {
-				if (players[closest_pi].z < old_z) {
-					new_z -= 1;
-					yaw = 128;
-				} else if (players[closest_pi].z > old_z) {
-					new_z += 1;
-					yaw = 0;
-				}
-			}
-		}
-
-		// Holds the block that the mob is moving into
-		uint8_t block = getBlockAt(new_x, new_y, new_z);
-		// Holds the block above the target block, i.e. the "head" block
-		uint8_t block_above = getBlockAt(new_x, new_y + 1, new_z);
-
-		// Validate movement on X axis
-		if (new_x != old_x && (!isPassableBlock(getBlockAt(new_x, new_y + 1, old_z)) ||
-				       (!isPassableBlock(getBlockAt(new_x, new_y, old_z)) &&
-					!isPassableBlock(getBlockAt(new_x, new_y + 2, old_z))))) {
-			new_x	    = old_x;
-			block	    = getBlockAt(old_x, new_y, new_z);
-			block_above = getBlockAt(old_x, new_y + 1, new_z);
-		}
-		// Validate movement on Z axis
-		if (new_z != old_z && (!isPassableBlock(getBlockAt(old_x, new_y + 1, new_z)) ||
-				       (!isPassableBlock(getBlockAt(old_x, new_y, new_z)) &&
-					!isPassableBlock(getBlockAt(old_x, new_y + 2, new_z))))) {
-			new_z	    = old_z;
-			block	    = getBlockAt(new_x, new_y, old_z);
-			block_above = getBlockAt(new_x, new_y + 1, old_z);
-		}
-		// Validate diagonal movement
-		if (new_x != old_x && new_z != old_z &&
-		    (!isPassableBlock(block_above) ||
-		     (!isPassableBlock(block) &&
-		      !isPassableBlock(getBlockAt(new_x, new_y + 2, new_z))))) {
-			// We know that movement along just one axis is fine thanks to the
-			// checks above, pick one based on proximity.
-			const int dist_x = abs(old_x - players[closest_pi].x);
-			const int dist_z = abs(old_z - players[closest_pi].z);
-			if (dist_x < dist_z)
-				new_z = old_z;
-			else
-				new_x = old_x;
-			block = getBlockAt(new_x, new_y, new_z);
-		}
-
-		// Check if we're supposed to climb/drop one block
-		// The checks above already ensure that there's enough space to climb
-		if (!isPassableBlock(block))
-			new_y += 1;
-		else if (isPassableBlock(getBlockAt(new_x, new_y - 1, new_z)))
-			new_y -= 1;
-
-		// Exit early if all movement was cancelled
-		if (new_x == mob_data[i].x && new_z == old_z && new_y == old_y)
-			continue;
-
-		// Prevent collisions with other mobs
-		bool colliding = false;
-		for (int j = 0; j < MAX_MOBS; j++) {
-			if (j == i)
-				continue;
-			if (mob_data[j].type == 0)
-				continue;
-			if (mob_data[j].x == new_x && mob_data[j].z == new_z &&
-			    abs((int)mob_data[j].y - (int)new_y) < 2) {
-				colliding = true;
-				break;
-			}
-		}
-		if (colliding)
-			continue;
-
-		if ( // Hurt mobs that stumble into lava
-			(block >= B_lava && block < B_lava + 4) ||
-			(block_above >= B_lava && block_above < B_lava + 4))
-			hurtEntity(entity_id, -1, D_lava, 8);
-
-		// Store new mob position
-		mob_data[i].x = new_x;
-		mob_data[i].y = new_y;
-		mob_data[i].z = new_z;
-
-		// Vary the yaw angle to look just a little less robotic
-		yaw += ((r >> 7) & 31) - 16;
-
-		// Broadcast relevant entity movement packets
-		for (int j = 0; j < MAX_PLAYERS; j++) {
-			if (players[j].fd == FD_NOT_IN_USE)
-				continue;
-			sc_teleportEntity(j, entity_id, (double)new_x + 0.5, new_y, (double)new_z + 0.5, yaw * 360 / 256, 0);
-			sc_setHeadRotation(j, entity_id, yaw);
-		}
-	}
-}
-
 // Broadcasts a chest slot update to all clients who have that chest open,
 // except for the client who initiated the update.
 void broadcastChestUpdate(const uint8_t orig_pi, const uint8_t *const storage_ptr, const uint16_t item, const uint8_t count,
@@ -2134,25 +1802,26 @@ void broadcastChestUpdate(const uint8_t orig_pi, const uint8_t *const storage_pt
 		writeChestChangesToDisk(storage_ptr, slot);
 }
 
-ssize_t writeEntityData(const uint8_t pi, const EntityData *const data)
+void writeEntityData(const uint8_t pi, const EntityData *const data)
 {
 	writeByte(pi, data->index);
 	writeVarInt(pi, data->type);
 
 	switch (data->type) {
 	case 0: // Byte
-		return writeByte(pi, data->value.byte);
+		writeByte(pi, data->value.byte);
+		break;
 	case 21: // Pose
 		writeVarInt(pi, data->value.pose);
-		return 0;
-
+		break;
 	default:
-		return -1;
+		printf("EntityData is malformed! This cant happen. Aborting!\n");
+		assert(false);
 	}
 }
 
 // Returns the networked size of an EntityData entry
-int sizeEntityData(const EntityData *const data)
+uint8_t sizeEntityData(const EntityData *const data)
 {
 	int value_size;
 
@@ -2165,20 +1834,22 @@ int sizeEntityData(const EntityData *const data)
 		break;
 
 	default:
-		return -1;
+		printf("EntityData is malformed! This cant happen. Aborting!\n");
+		assert(false);
 	}
 
+	// sizeVarInt cant return bigger than 5; therefor uint8_t is safe
 	return 1 + sizeVarInt(data->type) + value_size;
 }
 
 // Returns the networked size of an array of EntityData entries
-int sizeEntityMetadata(const EntityData *const metadata, const size_t length)
+uint32_t sizeEntityMetadata(const EntityData *const metadata, const size_t length)
 {
+	assert(length * 11 < UINT32_MAX); // TODO handle asserts
+
 	int total_size = 0;
 	for (size_t i = 0; i < length; i++) {
-		int size = sizeEntityData(&metadata[i]);
-		if (size == -1)
-			return -1;
+		uint8_t size = sizeEntityData(&metadata[i]);
 		total_size += size;
 	}
 	return total_size;

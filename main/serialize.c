@@ -69,7 +69,7 @@ int initSerializer()
 		}
 
 	} else { // World file doesn't exist or failed to open
-		printf("No \"world.bin\" file found, creating one...\n\n");
+		printf("No \"world.bin\" file found, creating one...\n");
 
 		// Try to create the file in binary write mode
 		file = fopen(FILE_PATH, "wb");

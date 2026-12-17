@@ -8,7 +8,7 @@
 #define VARNUM_ERROR 0xFFFFFFFF
 
 int32_t readVarInt(uint8_t pi);
-int	sizeVarInt(uint32_t value);
-bool    writeVarInt(uint8_t pi, uint32_t value);
+uint8_t sizeVarInt(uint32_t value);
+void writeVarInt(uint8_t pi, uint32_t value);
 
 #endif
